@@ -1,28 +1,129 @@
 import { useState } from 'react';
-import { FaPlus, FaUserPlus } from 'react-icons/fa';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FaPlus, FaUsers, FaSpinner } from 'react-icons/fa';
+import { toast } from 'sonner';
 import {
   Card,
   CardContent,
+  CardHeader,
+  CardTitle,
 } from '@/shared/components/ui/card';
 import { Button } from '@/shared/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/components/ui/table';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/components/ui/select';
 import { UserForm } from '../components/UserForm';
+import { getUsers, updateUserEstado, updateUserRoles } from '../actions';
+import type { User, UserAppRole, UserEstadoValue } from '../types/user.interface';
+import { useAuthStore } from '@/auth/store/auth.store';
+
+function resolveRole(roles: string[] | undefined): UserAppRole {
+  if (roles?.includes('admin')) return 'admin';
+  return 'apuntador';
+}
+
+function resolveEstadoSelect(estado: string): UserEstadoValue {
+  return estado?.toUpperCase() === 'INACTIVO' ? 'INACTIVO' : 'ACTIVO';
+}
+
+function estadoHint(estado: string) {
+  const normalized = estado?.toUpperCase();
+  if (normalized === 'BLOQUEADO') {
+    return (
+      <span className="block text-[10px] text-red-500 mt-1">
+        Bloqueado por intentos fallidos — al poner Activo se desbloquea
+      </span>
+    );
+  }
+  return null;
+}
 
 export default function UsersPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const currentUserId = useAuthStore((s) => s.user?.id);
+
+  const {
+    data: users = [],
+    isLoading,
+    isError,
+    error,
+    isFetching,
+  } = useQuery<User[]>({
+    queryKey: ['users'],
+    queryFn: getUsers,
+  });
+
+  const rolesMutation = useMutation({
+    mutationFn: ({ userId, role }: { userId: string; role: UserAppRole }) =>
+      updateUserRoles(userId, [role]),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      toast.success('Rol actualizado');
+    },
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message || 'No se pudo actualizar el rol';
+      toast.error(typeof msg === 'string' ? msg : 'No se pudo actualizar el rol');
+    },
+  });
+
+  const estadoMutation = useMutation({
+    mutationFn: ({
+      userId,
+      estado,
+    }: {
+      userId: string;
+      estado: UserEstadoValue;
+    }) => updateUserEstado(userId, estado),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      toast.success('Estado actualizado');
+    },
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message || 'No se pudo actualizar el estado';
+      toast.error(
+        typeof msg === 'string' ? msg : 'No se pudo actualizar el estado',
+      );
+    },
+  });
 
   const handleCloseForm = () => {
     setIsFormOpen(false);
   };
 
+  const handleUserCreated = () => {
+    queryClient.invalidateQueries({ queryKey: ['users'] });
+    handleCloseForm();
+  };
+
+  const isUpdating =
+    rolesMutation.isPending || estadoMutation.isPending;
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">
             Gestión de Usuarios
           </h1>
           <p className="text-gray-600 mt-1">
-            Crea y administra usuarios del sistema
+            Administra roles y estado de las cuentas (solo administradores)
           </p>
         </div>
         <Button
@@ -35,30 +136,165 @@ export default function UsersPage() {
       </div>
 
       <Card>
-        <CardContent className="flex flex-col items-center justify-center py-12">
-          <div className="w-24 h-24 rounded-full bg-gray-100 flex items-center justify-center mb-6">
-            <FaUserPlus className="w-12 h-12 text-gray-400" />
-          </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">
-            Crear Nuevo Usuario
-          </h2>
-          <p className="text-gray-600 text-center mb-6 max-w-md">
-            Utiliza el botón "Crear Usuario" para agregar nuevos usuarios al
-            sistema. Solo los administradores pueden crear usuarios.
-          </p>
-          <Button
-            onClick={() => setIsFormOpen(true)}
-            className="bg-orange-500 hover:bg-orange-600 text-white"
-          >
-            <FaPlus className="w-5 h-5 mr-2" />
-            Crear Usuario
-          </Button>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+          <CardTitle className="text-lg font-bold flex items-center gap-2">
+            <FaUsers className="w-5 h-5 text-orange-500" />
+            Usuarios registrados
+            {isFetching && !isLoading ? (
+              <FaSpinner className="w-4 h-4 text-orange-400 animate-spin" />
+            ) : null}
+          </CardTitle>
+          <span className="text-sm text-gray-500">
+            {users.length} {users.length === 1 ? 'usuario' : 'usuarios'}
+          </span>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="flex flex-col items-center justify-center py-16 text-gray-500 gap-3">
+              <FaSpinner className="w-8 h-8 text-orange-500 animate-spin" />
+              <p className="text-sm font-medium">Cargando usuarios...</p>
+            </div>
+          ) : isError ? (
+            <div className="py-12 text-center">
+              <p className="text-red-600 font-medium mb-2">
+                No se pudo cargar la lista de usuarios
+              </p>
+              <p className="text-sm text-gray-500 max-w-md mx-auto">
+                {(error as Error)?.message ||
+                  'Verifica que el backend esté en ejecución y que tengas rol de administrador.'}
+              </p>
+              <Button
+                variant="outline"
+                className="mt-4"
+                onClick={() =>
+                  queryClient.invalidateQueries({ queryKey: ['users'] })
+                }
+              >
+                Reintentar
+              </Button>
+            </div>
+          ) : users.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 text-center">
+              <div className="w-20 h-20 rounded-full bg-gray-100 flex items-center justify-center mb-4">
+                <FaUsers className="w-10 h-10 text-gray-400" />
+              </div>
+              <p className="text-gray-700 font-medium">No hay usuarios en el sistema</p>
+              <p className="text-sm text-gray-500 mt-1 mb-4">
+                Crea el primer usuario con el botón &quot;Crear Usuario&quot;.
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-gray-200 overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-gray-50/80">
+                    <TableHead>Correo</TableHead>
+                    <TableHead className="w-[160px]">Rol</TableHead>
+                    <TableHead className="w-[160px]">Estado</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {users.map((user) => {
+                    const isSelf = user.id === currentUserId;
+                    const role = resolveRole(user.roles);
+                    const estadoValue = resolveEstadoSelect(user.estado);
+                    const rowBusy =
+                      isUpdating &&
+                      (rolesMutation.variables?.userId === user.id ||
+                        estadoMutation.variables?.userId === user.id);
+
+                    return (
+                      <TableRow key={user.id}>
+                        <TableCell className="font-medium text-gray-900">
+                          <UserEmailCell user={user} isSelf={isSelf} />
+                        </TableCell>
+                        <TableCell>
+                          <Select
+                            value={role}
+                            disabled={rowBusy}
+                            onValueChange={(value: UserAppRole) => {
+                              if (value === role) return;
+                              rolesMutation.mutate({
+                                userId: user.id,
+                                role: value,
+                              });
+                            }}
+                          >
+                            <SelectTrigger
+                              className="h-9 text-xs min-w-[130px]"
+                              title={
+                                isSelf
+                                  ? 'Puede cambiar su rol si hay otro admin activo'
+                                  : undefined
+                              }
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="admin">Administrador</SelectItem>
+                              <SelectItem value="apuntador">Apuntador</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </TableCell>
+                        <TableCell>
+                          <Select
+                            value={estadoValue}
+                            disabled={rowBusy || isSelf}
+                            onValueChange={(value: UserEstadoValue) => {
+                              if (value === estadoValue) return;
+                              estadoMutation.mutate({
+                                userId: user.id,
+                                estado: value,
+                              });
+                            }}
+                          >
+                            <SelectTrigger
+                              className="h-9 text-xs min-w-[130px]"
+                              title={
+                                isSelf
+                                  ? 'No puede desactivar su propia cuenta'
+                                  : undefined
+                              }
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="ACTIVO">Activo</SelectItem>
+                              <SelectItem value="INACTIVO">Inactivo</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          {estadoHint(user.estado)}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </CardContent>
       </Card>
 
       {isFormOpen && (
-        <UserForm onClose={handleCloseForm} onSuccess={handleCloseForm} />
+        <UserForm onClose={handleCloseForm} onSuccess={handleUserCreated} />
       )}
     </div>
+  );
+}
+
+function UserEmailCell({
+  user,
+  isSelf,
+}: {
+  user: User;
+  isSelf: boolean;
+}) {
+  return (
+    <span className="inline-flex flex-col">
+      <span>{user.email}</span>
+      {isSelf ? (
+        <span className="text-[10px] font-semibold text-orange-600">Tú</span>
+      ) : null}
+    </span>
   );
 }

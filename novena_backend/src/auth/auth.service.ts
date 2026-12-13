@@ -14,6 +14,8 @@ import { LoginUserDto } from './dto';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
 import { JwtService } from '@nestjs/jwt';
 import { UpdateUserRolesDto } from './dto/update-user-roles.dto';
+import { UpdateUserEstadoDto } from './dto/update-user-estado.dto';
+import { ValidRoles } from './interfaces/valid-roles';
 import { UserEstado } from 'src/common/enums';
 import { EncryptionService } from './services/encryption.service';
 import { LoginAttempt } from './entities/login-attempt.entity';
@@ -227,8 +229,19 @@ export class AuthService {
       }
 
       // Si llegamos aquí, el usuario existe y la contraseña es correcta
+      if (user.estado === UserEstado.INACTIVO) {
+        const elapsed = Date.now() - startTime;
+        if (elapsed < MIN_RESPONSE_TIME_MS) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, MIN_RESPONSE_TIME_MS - elapsed),
+          );
+        }
+        throw new UnauthorizedException(
+          'Su cuenta está inactiva. Contacte al administrador.',
+        );
+      }
+
       if (user.estado !== UserEstado.ACTIVO) {
-        // Asegurar tiempo mínimo de respuesta
         const elapsed = Date.now() - startTime;
         if (elapsed < MIN_RESPONSE_TIME_MS) {
           await new Promise((resolve) =>
@@ -495,23 +508,130 @@ export class AuthService {
   }
 
 
-  async updateUserRoles(userId: string, { roles }: UpdateUserRolesDto) {
+  async findAllUsers() {
+    const users = await this.userRepository.find({
+      select: {
+        id: true,
+        email: true,
+        estado: true,
+        roles: true,
+        blockedUntil: true,
+        loginAttempts: true,
+      },
+      order: { email: 'ASC' },
+    });
+
+    return users.map((user) => ({
+      id: user.id,
+      email: user.email,
+      estado: user.estado,
+      roles: user.roles,
+      isActive: user.estado === UserEstado.ACTIVO,
+      blockedUntil: user.blockedUntil,
+      loginAttempts: user.loginAttempts,
+    }));
+  }
+
+  private async countActiveAdmins(excludeUserId?: string): Promise<number> {
+    const qb = this.userRepository
+      .createQueryBuilder('user')
+      .where('user.estado = :estado', { estado: UserEstado.ACTIVO })
+      .andWhere(':adminRole = ANY(user.roles)', { adminRole: ValidRoles.admin });
+
+    if (excludeUserId) {
+      qb.andWhere('user.id != :excludeUserId', { excludeUserId });
+    }
+
+    return qb.getCount();
+  }
+
+  private mapUserAdminResponse(user: User) {
+    return {
+      id: user.id,
+      email: user.email,
+      estado: user.estado,
+      roles: user.roles,
+      isActive: user.estado === UserEstado.ACTIVO,
+    };
+  }
+
+  async updateUserRoles(
+    userId: string,
+    { roles }: UpdateUserRolesDto,
+    actorId: string,
+  ) {
     const user = await this.userRepository.findOne({ where: { id: userId } });
 
     if (!user) {
       throw new BadRequestException(`Usuario con id ${userId} no existe`);
     }
 
-    // Ensure unique roles and preserve only valid ones
-    user.roles = Array.from(new Set(roles));
+    const nextRoles = Array.from(new Set(roles));
+    const hadAdmin = user.roles.includes(ValidRoles.admin);
+    const willHaveAdmin = nextRoles.includes(ValidRoles.admin);
+
+    if (hadAdmin && !willHaveAdmin) {
+      const otherActiveAdmins = await this.countActiveAdmins(userId);
+      if (otherActiveAdmins === 0) {
+        throw new BadRequestException(
+          'Debe permanecer al menos un administrador activo en el sistema',
+        );
+      }
+    }
+
+    if (userId === actorId && hadAdmin && !willHaveAdmin) {
+      throw new BadRequestException('No puede quitarse el rol de administrador');
+    }
+
+    user.roles = nextRoles;
+    await this.userRepository.save(user);
+
+    return this.mapUserAdminResponse(user);
+  }
+
+  async updateUserEstado(
+    userId: string,
+    { estado }: UpdateUserEstadoDto,
+    actorId: string,
+  ) {
+    if (estado !== UserEstado.ACTIVO && estado !== UserEstado.INACTIVO) {
+      throw new BadRequestException(
+        'Solo se puede establecer el estado ACTIVO o INACTIVO',
+      );
+    }
+
+    if (userId === actorId && estado === UserEstado.INACTIVO) {
+      throw new BadRequestException('No puede desactivar su propia cuenta');
+    }
+
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+
+    if (!user) {
+      throw new BadRequestException(`Usuario con id ${userId} no existe`);
+    }
+
+    if (
+      estado === UserEstado.INACTIVO &&
+      user.roles.includes(ValidRoles.admin) &&
+      user.estado === UserEstado.ACTIVO
+    ) {
+      const otherActiveAdmins = await this.countActiveAdmins(userId);
+      if (otherActiveAdmins === 0) {
+        throw new BadRequestException(
+          'Debe permanecer al menos un administrador activo en el sistema',
+        );
+      }
+    }
+
+    user.estado = estado;
+
+    if (estado === UserEstado.ACTIVO) {
+      user.loginAttempts = 0;
+      user.blockedUntil = null;
+    }
 
     await this.userRepository.save(user);
 
-    return {
-      id: user.id,
-      email: user.email,
-      roles: user.roles,
-      isActive: user.estado === UserEstado.ACTIVO,
-    };
+    return this.mapUserAdminResponse(user);
   }
 }

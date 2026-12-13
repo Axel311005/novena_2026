@@ -14,7 +14,12 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import { AuthService } from './auth.service';
-import { CreateUserDto, LoginUserDto, UpdateUserRolesDto } from './dto';
+import {
+  CreateUserDto,
+  LoginUserDto,
+  UpdateUserRolesDto,
+  UpdateUserEstadoDto,
+} from './dto';
 import { AuthGuard } from '@nestjs/passport';
 import { GetUser } from './decorators/get-user.decorator';
 import { User } from './entities/user.entity';
@@ -107,6 +112,16 @@ export class AuthController {
   //   }
   // }
 
+  @Get('users')
+  @Auth(ValidRoles.admin)
+  @ApiBearerAuth('JWT-auth')
+  @ApiTags('Users')
+  @ApiOperation({ summary: 'Listar usuarios del sistema (solo admin)' })
+  @ApiResponse({ status: 200, description: 'Lista de usuarios sin contraseña' })
+  findAllUsers() {
+    return this.authService.findAllUsers();
+  }
+
   @Patch('users/:id/roles')
   @Auth(ValidRoles.admin)
   @ApiBearerAuth('JWT-auth')
@@ -122,7 +137,29 @@ export class AuthController {
     status: 400,
     description: 'Solicitud inválida o usuario no existe',
   })
-  updateUserRoles(@Param('id') id: string, @Body() dto: UpdateUserRolesDto) {
-    return this.authService.updateUserRoles(id, dto);
+  updateUserRoles(
+    @Param('id') id: string,
+    @Body() dto: UpdateUserRolesDto,
+    @GetUser() actor: User,
+  ) {
+    return this.authService.updateUserRoles(id, dto, actor.id);
+  }
+
+  @Patch('users/:id/estado')
+  @Auth(ValidRoles.admin)
+  @ApiBearerAuth('JWT-auth')
+  @ApiTags('Users')
+  @ApiOperation({ summary: 'Activar o desactivar un usuario' })
+  @ApiParam({
+    name: 'id',
+    description: 'ID del usuario (UUID)',
+  })
+  @ApiResponse({ status: 200, description: 'Estado actualizado correctamente' })
+  updateUserEstado(
+    @Param('id') id: string,
+    @Body() dto: UpdateUserEstadoDto,
+    @GetUser() actor: User,
+  ) {
+    return this.authService.updateUserEstado(id, dto, actor.id);
   }
 }

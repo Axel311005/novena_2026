@@ -15,7 +15,7 @@ const ScannerPage = lazy(
   () => import('../asistencias/pages/ScannerPage')
 );
 const ReportsPage = lazy(() => import('../reports/pages/ReportsPage'));
-const UsersPage = lazy(() => import('../users/pages/UsersPage'));
+import UsersPage from '../users/pages/UsersPage';
 const PrintCarnetsPage = lazy(
   () => import('../ninos/pages/PrintCarnetsPage')
 );
