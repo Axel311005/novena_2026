@@ -16,6 +16,11 @@ import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import type { Nino } from '../types/nino.interface';
+import {
+  CARNETS_PER_SHEET,
+  CARNET_PRINT_STYLES,
+  chunkCarnetsPages,
+} from '../constants/carnetPrint';
 
 export default function PrintCarnetsPage() {
   const [activeTab, setActiveTab] = useState<'nuevos' | 'todos'>('nuevos');
@@ -74,23 +79,15 @@ export default function PrintCarnetsPage() {
     return filteredKids.filter((k) => selectedIds.has(k.id));
   }, [filteredKids, selectedIds]);
 
-  // Agrupar en páginas de 4 todos los niños mostrados para la vista en pantalla
-  const allPagesOfKids = useMemo(() => {
-    const pages: Nino[][] = [];
-    for (let i = 0; i < filteredKids.length; i += 4) {
-      pages.push(filteredKids.slice(i, i + 4));
-    }
-    return pages;
-  }, [filteredKids]);
+  const allPagesOfKids = useMemo(
+    () => chunkCarnetsPages(filteredKids),
+    [filteredKids],
+  );
 
-  // Agrupar en páginas de 4 únicamente los seleccionados para la impresión en papel
-  const printPagesOfKids = useMemo(() => {
-    const pages: Nino[][] = [];
-    for (let i = 0; i < selectedKidsList.length; i += 4) {
-      pages.push(selectedKidsList.slice(i, i + 4));
-    }
-    return pages;
-  }, [selectedKidsList]);
+  const printPagesOfKids = useMemo(
+    () => chunkCarnetsPages(selectedKidsList),
+    [selectedKidsList],
+  );
 
   const handlePrint = () => {
     window.print();
@@ -105,7 +102,7 @@ export default function PrintCarnetsPage() {
             Impresión de Carnets QR
           </h1>
           <p className="text-gray-600 mt-1">
-            Impresión masiva optimizada de 4 carnets por página (Carta / A4)
+            Impresión masiva optimizada de 6 carnets por página (Carta / A4, 2×3)
           </p>
         </div>
 
@@ -235,12 +232,12 @@ export default function PrintCarnetsPage() {
                     Página {pageIndex + 1} de {allPagesOfKids.length}
                   </span>
                   <span className="text-gray-400">
-                    {pageKids.length} {pageKids.length === 1 ? 'carnet' : 'carnets'} en esta hoja (máx. 4)
+                    {pageKids.length} {pageKids.length === 1 ? 'carnet' : 'carnets'} en esta hoja (máx. {CARNETS_PER_SHEET})
                   </span>
                 </div>
 
                 <CardContent className="p-6 bg-gray-50/40">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-6 justify-items-center">
+                  <div className="grid grid-cols-2 gap-3 justify-items-center max-w-[220mm] mx-auto">
                     {pageKids.map((nino) => {
                       const isSelected = selectedIds.has(nino.id);
                       return (
@@ -276,63 +273,7 @@ export default function PrintCarnetsPage() {
       <div id="printable-carnets-container" className="hidden print:block">
         <style
           dangerouslySetInnerHTML={{
-            __html: `
-              @media print {
-                @page {
-                  size: letter portrait;
-                  margin: 6mm;
-                }
-                body {
-                  background: white !important;
-                  margin: 0 !important;
-                  padding: 0 !important;
-                  -webkit-print-color-adjust: exact !important;
-                  print-color-adjust: exact !important;
-                }
-                body * {
-                  visibility: hidden;
-                }
-                #printable-carnets-container, #printable-carnets-container * {
-                  visibility: visible;
-                }
-                #printable-carnets-container {
-                  position: absolute;
-                  left: 0;
-                  top: 0;
-                  width: 100%;
-                  margin: 0;
-                  padding: 0;
-                }
-                .print-sheet-page {
-                  width: 100%;
-                  min-height: 260mm;
-                  page-break-after: always;
-                  break-after: page;
-                  page-break-inside: avoid;
-                  break-inside: avoid;
-                  display: grid !important;
-                  grid-template-columns: repeat(2, 92mm) !important;
-                  grid-template-rows: repeat(2, 124mm) !important;
-                  gap: 5mm 8mm !important;
-                  justify-content: center !important;
-                  align-content: center !important;
-                  padding-top: 4mm !important;
-                }
-                .print-sheet-page:last-child {
-                  page-break-after: auto;
-                  break-after: auto;
-                }
-                .kid-badge-card {
-                  width: 92mm !important;
-                  height: 124mm !important;
-                  border: 1px dashed #666 !important;
-                  box-sizing: border-box !important;
-                  page-break-inside: avoid !important;
-                  break-inside: avoid !important;
-                  background-color: white !important;
-                }
-              }
-            `,
+            __html: CARNET_PRINT_STYLES,
           }}
         />
 

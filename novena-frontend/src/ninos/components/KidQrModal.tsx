@@ -212,7 +212,7 @@ export function KidQrModal({ nino, onClose }: KidQrModalProps) {
           </div>
 
           <p className="text-xs text-gray-500 mt-4 text-center max-w-xs">
-            Este carnet tiene el tamaño estandarizado (4 por hoja) para registrar su asistencia en la novena.
+            Este carnet usa el formato estandarizado (6 por hoja) para registrar su asistencia en la novena.
           </p>
 
           {/* Action Buttons */}
