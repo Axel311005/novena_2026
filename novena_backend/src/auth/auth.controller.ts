@@ -19,6 +19,7 @@ import {
   LoginUserDto,
   UpdateUserRolesDto,
   UpdateUserEstadoDto,
+  ResetUserPasswordDto,
 } from './dto';
 import { AuthGuard } from '@nestjs/passport';
 import { GetUser } from './decorators/get-user.decorator';
@@ -161,5 +162,22 @@ export class AuthController {
     @GetUser() actor: User,
   ) {
     return this.authService.updateUserEstado(id, dto, actor.id);
+  }
+
+  @Patch('users/:id/password')
+  @Auth(ValidRoles.admin)
+  @ApiBearerAuth('JWT-auth')
+  @ApiTags('Users')
+  @ApiOperation({ summary: 'Restablecer la contraseña de un usuario (solo admin)' })
+  @ApiParam({
+    name: 'id',
+    description: 'ID del usuario (UUID)',
+  })
+  @ApiResponse({ status: 200, description: 'Contraseña actualizada' })
+  resetUserPassword(
+    @Param('id') id: string,
+    @Body() dto: ResetUserPasswordDto,
+  ) {
+    return this.authService.resetUserPassword(id, dto.password);
   }
 }

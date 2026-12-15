@@ -10,7 +10,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { KidService } from './kid.service';
-import { CreateKidDto, UpdateKidDto } from './dto';
+import { CreateKidDto, MarkCarnetsImpresosDto, UpdateKidDto } from './dto';
 import { GetUser } from '../auth/decorators/get-user.decorator';
 import { User } from '../auth/entities/user.entity';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
@@ -52,6 +52,18 @@ export class KidController {
       soloNuevos: soloNuevos === 'true',
       q,
     });
+  }
+
+  @Patch('carnets/impresos')
+  @Auth(ValidRoles.admin)
+  @ApiOperation({
+    summary: 'Marcar o desmarcar carnets como impresos (lote, solo admin)',
+  })
+  setCarnetsImpresos(
+    @Body() dto: MarkCarnetsImpresosDto,
+    @GetUser() user: User,
+  ) {
+    return this.kidService.setCarnetsImpresos(dto, user);
   }
 
   @Get(':id')

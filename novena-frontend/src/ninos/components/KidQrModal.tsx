@@ -1,13 +1,16 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   FaTimes,
   FaPrint,
   FaDownload,
   FaQrcode,
 } from 'react-icons/fa';
+import { toast } from 'sonner';
 import type { Nino } from '../types/nino.interface';
 import { KidBadgeCard } from './KidBadgeCard';
 import { Button } from '@/shared/components/ui/button';
+import { ninoApi } from '../api/ninoApi';
 
 interface KidQrModalProps {
   nino: Nino;
@@ -16,6 +19,28 @@ interface KidQrModalProps {
 
 export function KidQrModal({ nino, onClose }: KidQrModalProps) {
   const printRef = useRef<HTMLDivElement>(null);
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; id?: number; ok?: boolean };
+      if (data?.type !== 'carnet-printed' || !data.ok || data.id !== nino.id) {
+        return;
+      }
+      ninoApi
+        .setCarnetsImpresos([nino.id], true)
+        .then(() => {
+          toast.success('Carnet marcado como impreso');
+          queryClient.invalidateQueries({ queryKey: ['admin-kids-carnets'] });
+          queryClient.invalidateQueries({ queryKey: ['kids-carnets'] });
+        })
+        .catch(() => {
+          toast.error('No se pudo marcar el carnet como impreso');
+        });
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [nino.id, queryClient]);
 
   const nombreCompleto =
     [
@@ -161,7 +186,11 @@ export function KidQrModal({ nino, onClose }: KidQrModalProps) {
             const doPrint = () => {
               window.focus();
               window.print();
-              setTimeout(() => window.close(), 500);
+              const ok = window.confirm('¿El carnet se imprimió bien?\\n\\nSi confirmas, quedará marcado como impreso y no volverá a salir en pendientes.');
+              if (window.opener) {
+                window.opener.postMessage({ type: 'carnet-printed', id: ${nino.id}, ok }, '*');
+              }
+              setTimeout(() => window.close(), 200);
             };
             if (img && img.complete) {
               doPrint();

@@ -65,6 +65,12 @@ export class Kid {
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
 
+  @Column({ type: 'boolean', default: false, name: 'carnet_impreso' })
+  carnetImpreso: boolean;
+
+  @Column({ type: 'timestamptz', nullable: true, name: 'carnet_impreso_at' })
+  carnetImpresoAt: Date | null;
+
   @OneToOne(() => Asistencia, (asistencia) => asistencia.kid, { cascade: true })
   asistencia: Asistencia;
 }

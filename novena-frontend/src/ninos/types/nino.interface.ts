@@ -10,6 +10,8 @@ export interface Nino {
   segundoApellido?: string | null;
   edad: number;
   sexo: Sexo;
+  carnetImpreso?: boolean;
+  carnetImpresoAt?: string | null;
   createdAt?: string;
   updatedAt?: string;
   createdByUserId?: string;

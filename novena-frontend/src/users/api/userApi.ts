@@ -35,5 +35,9 @@ export const userApi = {
     );
     return data;
   },
+
+  resetPassword: async (userId: string, password: string): Promise<void> => {
+    await novenaApi.patch(`/auth/users/${userId}/password`, { password });
+  },
 };
 

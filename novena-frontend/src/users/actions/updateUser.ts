@@ -14,3 +14,10 @@ export const updateUserEstado = async (
 ): Promise<User> => {
   return userApi.updateEstado(userId, estado);
 };
+
+export const resetUserPassword = async (
+  userId: string,
+  password: string,
+): Promise<void> => {
+  return userApi.resetPassword(userId, password);
+};

@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   FaTimes,
   FaPrint,
@@ -10,7 +10,9 @@ import {
   FaFileAlt,
   FaStar,
   FaSpinner,
+  FaUndo,
 } from 'react-icons/fa';
+import { toast } from 'sonner';
 import { ninoApi } from '../api/ninoApi';
 import { KidBadgeCard } from './KidBadgeCard';
 import { Button } from '@/shared/components/ui/button';
@@ -21,6 +23,7 @@ import {
   CARNET_PRINT_STYLES,
   chunkCarnetsPages,
 } from '../constants/carnetPrint';
+import { askIfCarnetsPrinted } from '../constants/carnetPrintConfirm';
 
 interface BulkPrintCarnetsModalProps {
   isOpen: boolean;
@@ -31,6 +34,7 @@ export function BulkPrintCarnetsModal({ isOpen, onClose }: BulkPrintCarnetsModal
   const [activeTab, setActiveTab] = useState<'nuevos' | 'todos'>('nuevos');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const queryClient = useQueryClient();
 
   // Consulta de niños según el filtro de nuevos o todos
   const { data: kids = [], isLoading, isFetching } = useQuery<Nino[]>({
@@ -90,8 +94,38 @@ export function BulkPrintCarnetsModal({ isOpen, onClose }: BulkPrintCarnetsModal
     [selectedKidsList],
   );
 
+  const markMutation = useMutation({
+    mutationFn: ({ ids, impreso }: { ids: number[]; impreso: boolean }) =>
+      ninoApi.setCarnetsImpresos(ids, impreso),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['kids-carnets'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-kids-carnets'] });
+      toast.success(
+        variables.impreso
+          ? 'Carnets marcados como impresos'
+          : 'Se quitó la marca de impreso',
+      );
+    },
+    onError: () => {
+      toast.error('No se pudo actualizar la marca de impresión');
+    },
+  });
+
   const handlePrint = () => {
+    const ids = selectedKidsList.map((kid) => kid.id);
     window.print();
+    if (!askIfCarnetsPrinted(ids.length)) return;
+    markMutation.mutate({ ids, impreso: true });
+  };
+
+  const handleMarkPrinted = () => {
+    const ids = selectedKidsList.map((kid) => kid.id);
+    if (ids.length === 0) return;
+    markMutation.mutate({ ids, impreso: true });
+  };
+
+  const handleUnmark = (id: number) => {
+    markMutation.mutate({ ids: [id], impreso: false });
   };
 
   if (!isOpen) return null;
@@ -141,7 +175,7 @@ export function BulkPrintCarnetsModal({ isOpen, onClose }: BulkPrintCarnetsModal
                 }`}
               >
                 <FaStar className="w-3 h-3" />
-                <span>Nuevos (1 Asistencia)</span>
+                <span>Pendientes de imprimir</span>
               </button>
               <button
                 onClick={() => {
@@ -182,8 +216,17 @@ export function BulkPrintCarnetsModal({ isOpen, onClose }: BulkPrintCarnetsModal
               </div>
 
               <Button
+                type="button"
+                variant="outline"
+                onClick={handleMarkPrinted}
+                disabled={selectedKidsList.length === 0 || markMutation.isPending}
+                className="text-xs h-9 px-3 rounded-xl"
+              >
+                Ya impresos
+              </Button>
+              <Button
                 onClick={handlePrint}
-                disabled={selectedKidsList.length === 0}
+                disabled={selectedKidsList.length === 0 || markMutation.isPending}
                 className="bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-sm flex items-center gap-2"
               >
                 <FaPrint className="w-3.5 h-3.5" />
@@ -228,12 +271,12 @@ export function BulkPrintCarnetsModal({ isOpen, onClose }: BulkPrintCarnetsModal
                 </div>
                 <h3 className="font-bold text-gray-800 text-base">
                   {activeTab === 'nuevos'
-                    ? 'No hay niños recién agregados (con 1 sola asistencia)'
+                    ? 'No hay carnets pendientes de imprimir'
                     : 'No se encontraron niños'}
                 </h3>
                 <p className="text-xs text-gray-500 mt-1 max-w-sm">
                   {activeTab === 'nuevos'
-                    ? 'Los niños agregados por primera vez aparecerán aquí para imprimir sus carnets. Puedes cambiar a la pestaña "Todos los Niños" para imprimir cualquier carnet.'
+                    ? 'Aquí aparecen los niños con una sola asistencia cuyo carnet aún no se imprimió.'
                     : 'Prueba cambiando los términos de búsqueda.'}
                 </p>
               </div>
@@ -267,6 +310,17 @@ export function BulkPrintCarnetsModal({ isOpen, onClose }: BulkPrintCarnetsModal
                                 : 'opacity-40 grayscale hover:opacity-75'
                             }`}
                           >
+                            <div className="absolute top-3 left-3 z-20">
+                              <span
+                                className={`inline-flex px-2 py-0.5 text-[10px] font-bold rounded-full ${
+                                  nino.carnetImpreso
+                                    ? 'bg-green-100 text-green-800'
+                                    : 'bg-amber-100 text-amber-800'
+                                }`}
+                              >
+                                {nino.carnetImpreso ? 'Impreso' : 'Pendiente'}
+                              </span>
+                            </div>
                             <div className="absolute top-3 right-3 z-20 bg-white rounded-md shadow-xs p-0.5">
                               {isSelected ? (
                                 <FaCheckSquare className="w-4 h-4 text-orange-500" />
@@ -274,6 +328,19 @@ export function BulkPrintCarnetsModal({ isOpen, onClose }: BulkPrintCarnetsModal
                                 <FaSquare className="w-4 h-4 text-gray-400" />
                               )}
                             </div>
+                            {nino.carnetImpreso ? (
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  handleUnmark(nino.id);
+                                }}
+                                className="absolute bottom-3 left-3 z-20 inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 text-[10px] font-semibold text-gray-700 shadow-xs border border-gray-200"
+                              >
+                                <FaUndo className="w-3 h-3" />
+                                Quitar marca
+                              </button>
+                            ) : null}
                             <KidBadgeCard nino={nino} />
                           </div>
                         );

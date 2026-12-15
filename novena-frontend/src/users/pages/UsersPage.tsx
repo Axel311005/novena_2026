@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FaPlus, FaUsers, FaSpinner } from 'react-icons/fa';
+import { FaPlus, FaUsers, FaSpinner, FaKey } from 'react-icons/fa';
 import { toast } from 'sonner';
 import {
   Card,
@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from '@/shared/components/ui/select';
 import { UserForm } from '../components/UserForm';
+import { ResetPasswordForm } from '../components/ResetPasswordForm';
 import { getUsers, updateUserEstado, updateUserRoles } from '../actions';
 import type { User, UserAppRole, UserEstadoValue } from '../types/user.interface';
 import { useAuthStore } from '@/auth/store/auth.store';
@@ -52,6 +53,7 @@ function estadoHint(estado: string) {
 
 export default function UsersPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [passwordUser, setPasswordUser] = useState<User | null>(null);
   const queryClient = useQueryClient();
   const currentUserId = useAuthStore((s) => s.user?.id);
 
@@ -191,6 +193,7 @@ export default function UsersPage() {
                     <TableHead>Correo</TableHead>
                     <TableHead className="w-[160px]">Rol</TableHead>
                     <TableHead className="w-[160px]">Estado</TableHead>
+                    <TableHead className="w-[140px]">Contraseña</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -265,6 +268,17 @@ export default function UsersPage() {
                           </Select>
                           {estadoHint(user.estado)}
                         </TableCell>
+                        <TableCell>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="h-9 text-xs"
+                            onClick={() => setPasswordUser(user)}
+                          >
+                            <FaKey className="w-3.5 h-3.5 mr-1.5" />
+                            Restablecer
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     );
                   })}
@@ -278,6 +292,13 @@ export default function UsersPage() {
       {isFormOpen && (
         <UserForm onClose={handleCloseForm} onSuccess={handleUserCreated} />
       )}
+      {passwordUser ? (
+        <ResetPasswordForm
+          userId={passwordUser.id}
+          email={passwordUser.email}
+          onClose={() => setPasswordUser(null)}
+        />
+      ) : null}
     </div>
   );
 }

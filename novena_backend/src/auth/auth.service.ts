@@ -634,4 +634,24 @@ export class AuthService {
 
     return this.mapUserAdminResponse(user);
   }
+
+  async resetUserPassword(userId: string, password: string) {
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+
+    if (!user) {
+      throw new BadRequestException(`Usuario con id ${userId} no existe`);
+    }
+
+    await this.userRepository.update(user.id, {
+      password: this.encryptionService.encrypt(password),
+      loginAttempts: 0,
+      blockedUntil: null,
+    });
+
+    return {
+      id: user.id,
+      email: user.email,
+      message: 'Contraseña actualizada',
+    };
+  }
 }

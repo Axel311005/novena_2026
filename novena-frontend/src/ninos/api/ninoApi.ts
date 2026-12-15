@@ -67,6 +67,10 @@ export const ninoApi = {
     return data;
   },
 
+  setCarnetsImpresos: async (ids: number[], impreso: boolean): Promise<void> => {
+    await novenaApi.patch('/kids/carnets/impresos', { ids, impreso });
+  },
+
   delete: async (id: number): Promise<void> => {
     await novenaApi.delete(`/kids/${id}`);
   },

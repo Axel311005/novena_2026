@@ -5,10 +5,10 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import * as crypto from 'crypto';
 import { Kid } from './entities/kid.entity';
-import { CreateKidDto, UpdateKidDto } from './dto';
+import { CreateKidDto, MarkCarnetsImpresosDto, UpdateKidDto } from './dto';
 import { User } from '../auth/entities/user.entity';
 import { Asistencia } from '../asistencia/entities/asistencia.entity';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
@@ -199,6 +199,10 @@ export class KidService {
 
     if (String(soloNuevos) === 'true' || soloNuevos === true) {
       queryBuilder.andWhere(`${attendanceSumSql} = 1`);
+      queryBuilder.andWhere(
+        '(kid.carnetImpreso = :carnetImpreso OR kid.carnetImpreso IS NULL)',
+        { carnetImpreso: false },
+      );
     }
 
     queryBuilder.orderBy('kid.id', 'DESC');
@@ -221,9 +225,34 @@ export class KidService {
         edad: k.edad,
         sexo: k.sexo,
         totalAsistencias,
+        carnetImpreso: k.carnetImpreso ?? false,
+        carnetImpresoAt: k.carnetImpresoAt,
         createdAt: k.createdAt,
       };
     });
+  }
+
+  async setCarnetsImpresos(
+    dto: MarkCarnetsImpresosDto,
+    user: User,
+  ): Promise<{ updated: number; impreso: boolean }> {
+    const ids = Array.from(new Set(dto.ids));
+    const kids = await this.kidRepository.find({ where: { id: In(ids) } });
+
+    if (kids.length !== ids.length) {
+      throw new BadRequestException('Uno o más niños no existen');
+    }
+
+    const now = new Date();
+    for (const kid of kids) {
+      kid.carnetImpreso = dto.impreso;
+      kid.carnetImpresoAt = dto.impreso ? now : null;
+      kid.updatedBy = user;
+    }
+
+    await this.kidRepository.save(kids);
+
+    return { updated: kids.length, impreso: dto.impreso };
   }
 
   async remove(id: number): Promise<void> {
