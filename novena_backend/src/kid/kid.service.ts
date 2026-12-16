@@ -26,7 +26,50 @@ export class KidService {
     private readonly configuracionService: ConfiguracionService,
   ) {}
 
+  private normalizeName(value?: string | null): string {
+    return (value ?? '').trim().toLowerCase();
+  }
+
+  private async assertNotRecentDuplicate(
+    createKidDto: CreateKidDto,
+    user: User,
+  ): Promise<void> {
+    const since = new Date(Date.now() - 60_000);
+    const duplicate = await this.kidRepository
+      .createQueryBuilder('kid')
+      .innerJoin('kid.createdBy', 'creator')
+      .where('creator.id = :userId', { userId: user.id })
+      .andWhere('kid.createdAt >= :since', { since })
+      .andWhere('kid.edad = :edad', { edad: createKidDto.edad })
+      .andWhere('kid.sexo = :sexo', { sexo: createKidDto.sexo })
+      .andWhere(
+        `LOWER(TRIM(COALESCE(kid."primerNombre", ''))) = :primerNombre`,
+        { primerNombre: this.normalizeName(createKidDto.primerNombre) },
+      )
+      .andWhere(
+        `LOWER(TRIM(COALESCE(kid."segundoNombre", ''))) = :segundoNombre`,
+        { segundoNombre: this.normalizeName(createKidDto.segundoNombre) },
+      )
+      .andWhere(
+        `LOWER(TRIM(COALESCE(kid."primerApellido", ''))) = :primerApellido`,
+        { primerApellido: this.normalizeName(createKidDto.primerApellido) },
+      )
+      .andWhere(
+        `LOWER(TRIM(COALESCE(kid."segundoApellido", ''))) = :segundoApellido`,
+        { segundoApellido: this.normalizeName(createKidDto.segundoApellido) },
+      )
+      .getOne();
+
+    if (duplicate) {
+      throw new BadRequestException(
+        'Este niño acaba de registrarse. No se creó otro registro. Espera un minuto si necesitas anotar a otro con los mismos datos.',
+      );
+    }
+  }
+
   async create(createKidDto: CreateKidDto, user: User): Promise<Kid> {
+    await this.assertNotRecentDuplicate(createKidDto, user);
+
     try {
       const qrCodeToken = crypto.randomUUID();
 

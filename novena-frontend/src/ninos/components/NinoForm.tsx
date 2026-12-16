@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -18,6 +18,8 @@ interface NinoFormProps {
 export function NinoForm({ nino, onClose, onSuccess }: NinoFormProps) {
   const queryClient = useQueryClient();
   const isEditing = !!nino;
+  const submitLock = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const {
     register,
@@ -68,7 +70,9 @@ export function NinoForm({ nino, onClose, onSuccess }: NinoFormProps) {
       onSuccess();
     },
     onError: (error: any) => {
-      toast.error(error?.message || 'Error al crear el niño');
+      const apiMessage = error?.response?.data?.message;
+      const message = Array.isArray(apiMessage) ? apiMessage.join('. ') : apiMessage;
+      toast.error(message || error?.message || 'Error al crear el niño');
     },
   });
 
@@ -84,7 +88,16 @@ export function NinoForm({ nino, onClose, onSuccess }: NinoFormProps) {
     },
   });
 
+  const releaseSubmitLock = () => {
+    submitLock.current = false;
+    setSubmitting(false);
+  };
+
   const onSubmit = (data: CreateNinoDto) => {
+    if (submitLock.current) return;
+    submitLock.current = true;
+    setSubmitting(true);
+
     // Convertir strings vacíos a null para campos opcionales
     const processedData: CreateNinoDto = {
       ...data,
@@ -95,13 +108,17 @@ export function NinoForm({ nino, onClose, onSuccess }: NinoFormProps) {
     };
 
     if (isEditing && nino) {
-      updateMutation.mutate({ id: nino.id, data: processedData });
+      updateMutation.mutate(
+        { id: nino.id, data: processedData },
+        { onSettled: releaseSubmitLock },
+      );
     } else {
-      createMutation.mutate(processedData);
+      createMutation.mutate(processedData, { onSettled: releaseSubmitLock });
     }
   };
 
-  const isLoading = createMutation.isPending || updateMutation.isPending;
+  const isLoading =
+    submitting || createMutation.isPending || updateMutation.isPending;
 
   return (
     <Dialog open={true} onOpenChange={onClose}>
