@@ -3,6 +3,7 @@ import {
   IsString,
   IsInt,
   Min,
+  Max,
   IsOptional,
   MinLength,
   MaxLength,
@@ -55,6 +56,7 @@ export class CreateKidDto {
   @ApiProperty({ description: 'Edad del niño', example: 8 })
   @IsInt()
   @Min(0, { message: 'La edad debe ser mayor o igual a 0' })
+  @Max(12, { message: 'La edad debe ser menor o igual a 12' })
   edad: number;
 
   @ApiProperty({

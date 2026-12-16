@@ -23,12 +23,13 @@ import {
   CARNET_PRINT_STYLES,
   chunkCarnetsPages,
 } from '../constants/carnetPrint';
-import { askIfCarnetsPrinted } from '../constants/carnetPrintConfirm';
+import { CarnetPrintConfirmDialog } from '../components/CarnetPrintConfirmDialog';
 
 export default function PrintCarnetsPage() {
   const [activeTab, setActiveTab] = useState<'nuevos' | 'todos'>('nuevos');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [pendingPrintIds, setPendingPrintIds] = useState<number[] | null>(null);
   const queryClient = useQueryClient();
 
   // Consulta de niños para carnets (solo admin)
@@ -111,9 +112,15 @@ export default function PrintCarnetsPage() {
 
   const handlePrint = () => {
     const ids = selectedKidsList.map((kid) => kid.id);
+    if (ids.length === 0) return;
     window.print();
-    if (!askIfCarnetsPrinted(ids.length)) return;
-    markMutation.mutate({ ids, impreso: true });
+    setPendingPrintIds(ids);
+  };
+
+  const confirmPrinted = () => {
+    if (!pendingPrintIds?.length) return;
+    markMutation.mutate({ ids: pendingPrintIds, impreso: true });
+    setPendingPrintIds(null);
   };
 
   const handleMarkPrinted = () => {
@@ -354,6 +361,13 @@ export default function PrintCarnetsPage() {
           </div>
         ))}
       </div>
+
+      <CarnetPrintConfirmDialog
+        open={pendingPrintIds !== null}
+        count={pendingPrintIds?.length ?? 0}
+        onConfirm={confirmPrinted}
+        onCancel={() => setPendingPrintIds(null)}
+      />
     </div>
   );
 }

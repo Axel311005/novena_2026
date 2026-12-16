@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   FaTimes,
@@ -11,6 +11,7 @@ import type { Nino } from '../types/nino.interface';
 import { KidBadgeCard } from './KidBadgeCard';
 import { Button } from '@/shared/components/ui/button';
 import { ninoApi } from '../api/ninoApi';
+import { CarnetPrintConfirmDialog } from './CarnetPrintConfirmDialog';
 
 interface KidQrModalProps {
   nino: Nino;
@@ -20,27 +21,19 @@ interface KidQrModalProps {
 export function KidQrModal({ nino, onClose }: KidQrModalProps) {
   const printRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      const data = event.data as { type?: string; id?: number; ok?: boolean };
-      if (data?.type !== 'carnet-printed' || !data.ok || data.id !== nino.id) {
+      const data = event.data as { type?: string; id?: number };
+      if (data?.type !== 'carnet-print-closed' || data.id !== nino.id) {
         return;
       }
-      ninoApi
-        .setCarnetsImpresos([nino.id], true)
-        .then(() => {
-          toast.success('Carnet marcado como impreso');
-          queryClient.invalidateQueries({ queryKey: ['admin-kids-carnets'] });
-          queryClient.invalidateQueries({ queryKey: ['kids-carnets'] });
-        })
-        .catch(() => {
-          toast.error('No se pudo marcar el carnet como impreso');
-        });
+      setConfirmOpen(true);
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [nino.id, queryClient]);
+  }, [nino.id]);
 
   const nombreCompleto =
     [
@@ -186,9 +179,8 @@ export function KidQrModal({ nino, onClose }: KidQrModalProps) {
             const doPrint = () => {
               window.focus();
               window.print();
-              const ok = window.confirm('¿El carnet se imprimió bien?\\n\\nSi confirmas, quedará marcado como impreso y no volverá a salir en pendientes.');
               if (window.opener) {
-                window.opener.postMessage({ type: 'carnet-printed', id: ${nino.id}, ok }, '*');
+                window.opener.postMessage({ type: 'carnet-print-closed', id: ${nino.id} }, '*');
               }
               setTimeout(() => window.close(), 200);
             };
@@ -217,7 +209,22 @@ export function KidQrModal({ nino, onClose }: KidQrModalProps) {
     downloadLink.click();
   };
 
+  const confirmPrinted = () => {
+    ninoApi
+      .setCarnetsImpresos([nino.id], true)
+      .then(() => {
+        toast.success('Carnet marcado como impreso');
+        queryClient.invalidateQueries({ queryKey: ['admin-kids-carnets'] });
+        queryClient.invalidateQueries({ queryKey: ['kids-carnets'] });
+        setConfirmOpen(false);
+      })
+      .catch(() => {
+        toast.error('No se pudo marcar el carnet como impreso');
+      });
+  };
+
   return (
+    <>
     <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
       <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-orange-100">
         {/* Header */}
@@ -265,5 +272,12 @@ export function KidQrModal({ nino, onClose }: KidQrModalProps) {
         </div>
       </div>
     </div>
+    <CarnetPrintConfirmDialog
+      open={confirmOpen}
+      count={1}
+      onConfirm={confirmPrinted}
+      onCancel={() => setConfirmOpen(false)}
+    />
+    </>
   );
 }

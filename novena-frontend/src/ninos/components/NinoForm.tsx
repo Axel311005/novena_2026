@@ -57,8 +57,8 @@ export function NinoForm({ nino, onClose, onSuccess }: NinoFormProps) {
     }
   }, [nino, reset]);
 
-  // Generar opciones de edad del 0 al 13
-  const edades = Array.from({ length: 14 }, (_, i) => i);
+  // Generar opciones de edad del 0 al 12
+  const edades = Array.from({ length: 13 }, (_, i) => i);
 
   const createMutation = useMutation({
     mutationFn: createNino,
@@ -167,8 +167,8 @@ export function NinoForm({ nino, onClose, onSuccess }: NinoFormProps) {
                       return 'La edad es requerida';
                     }
                     const numValue = Number(value);
-                    if (numValue < 0 || numValue > 13) {
-                      return 'La edad debe estar entre 0 y 13 años';
+                    if (numValue < 0 || numValue > 12) {
+                      return 'La edad debe estar entre 0 y 12 años';
                     }
                     return true;
                   }

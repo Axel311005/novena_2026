@@ -16,9 +16,6 @@ export class ReportsDataService {
     private readonly asistenciaRepository: Repository<Asistencia>,
   ) {}
 
-  /**
-   * Calcula el total de asistencias contando los días asistidos (day1-day9)
-   */
   private calculateTotalAsistencias(asistencia: Asistencia | null): number {
     if (!asistencia) return 0;
     return [
@@ -47,18 +44,25 @@ export class ReportsDataService {
         asistencia: kid.asistencia || null,
       }));
 
-      // Ordenar: primero por total de asistencias (mayor a menor), luego por edad (menor a mayor)
+      // Edad de menor a mayor. Dentro de la misma edad, más asistencias primero.
       kidsWithAsistencia.sort((a, b) => {
+        if (a.edad !== b.edad) {
+          return a.edad - b.edad;
+        }
+
         const totalA = this.calculateTotalAsistencias(a.asistencia);
         const totalB = this.calculateTotalAsistencias(b.asistencia);
-
-        // Primero ordenar por total de asistencias (mayor a menor)
         if (totalA !== totalB) {
           return totalB - totalA;
         }
 
-        // Si tienen el mismo total, ordenar por edad (menor a mayor)
-        return a.edad - b.edad;
+        const apellido = (a.primerApellido || '').localeCompare(
+          b.primerApellido || '',
+          'es',
+        );
+        if (apellido !== 0) return apellido;
+
+        return (a.primerNombre || '').localeCompare(b.primerNombre || '', 'es');
       });
 
       return {
