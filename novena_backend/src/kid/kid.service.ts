@@ -198,7 +198,16 @@ export class KidService {
     )`;
 
     if (String(soloNuevos) === 'true' || soloNuevos === true) {
-      queryBuilder.andWhere(`${attendanceSumSql} = 1`);
+      queryBuilder.andWhere(
+        `(
+          ${attendanceSumSql} = 1
+          OR (
+            ${attendanceSumSql} = 0
+            AND (kid.created_at AT TIME ZONE 'America/Managua')::date
+              = (NOW() AT TIME ZONE 'America/Managua')::date
+          )
+        )`,
+      );
       queryBuilder.andWhere(
         '(kid.carnetImpreso = :carnetImpreso OR kid.carnetImpreso IS NULL)',
         { carnetImpreso: false },
