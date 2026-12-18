@@ -244,11 +244,8 @@ export class KidService {
       queryBuilder.andWhere(
         `(
           ${attendanceSumSql} = 1
-          OR (
-            ${attendanceSumSql} = 0
-            AND (kid.created_at AT TIME ZONE 'America/Managua')::date
-              = (NOW() AT TIME ZONE 'America/Managua')::date
-          )
+          OR (kid.created_at AT TIME ZONE 'America/Managua')::date
+            = (NOW() AT TIME ZONE 'America/Managua')::date
         )`,
       );
       queryBuilder.andWhere(

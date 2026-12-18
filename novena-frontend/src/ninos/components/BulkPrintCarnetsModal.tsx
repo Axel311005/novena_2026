@@ -283,7 +283,7 @@ export function BulkPrintCarnetsModal({ isOpen, onClose }: BulkPrintCarnetsModal
                 </h3>
                 <p className="text-xs text-gray-500 mt-1 max-w-sm">
                   {activeTab === 'nuevos'
-                    ? 'Aquí aparecen los niños con una sola asistencia, y también los registrados hoy sin asistencia cuyo carnet aún no se imprimió.'
+                    ? 'Aquí aparecen los niños con una sola asistencia y los registrados hoy cuyo carnet aún no se imprimió.'
                     : 'Prueba cambiando los términos de búsqueda.'}
                 </p>
               </div>

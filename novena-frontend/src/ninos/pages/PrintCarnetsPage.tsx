@@ -142,7 +142,7 @@ export default function PrintCarnetsPage() {
             Impresión de Carnets QR
           </h1>
           <p className="text-gray-600 mt-1">
-            Pendientes con 1 asistencia, o registrados hoy sin asistencia. 6 carnets por hoja.
+            Pendientes con 1 asistencia, o registrados hoy. 6 carnets por hoja.
           </p>
         </div>
 
@@ -267,7 +267,7 @@ export default function PrintCarnetsPage() {
             </h3>
             <p className="text-xs text-gray-500 mt-1 max-w-md mx-auto">
               {activeTab === 'nuevos'
-                ? 'Aquí aparecen los niños con una sola asistencia, y también los registrados hoy a los que se les quitó el día. Si el carnet ya se imprimió, no vuelve a salir.'
+                ? 'Aquí aparecen los niños con una sola asistencia y los registrados hoy cuyo carnet aún no se imprimió. Si el carnet ya se imprimió, no vuelve a salir.'
                 : 'Intenta con otro término de búsqueda.'}
             </p>
           </Card>
