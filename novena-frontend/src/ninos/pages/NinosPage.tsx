@@ -138,16 +138,16 @@ export default function NinosPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Gestión de Niños</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Gestión de Niños</h1>
           <p className="text-gray-600 mt-1">
             Administra la información de los niños
           </p>
         </div>
         <Button
           onClick={() => setIsFormOpen(true)}
-          className="bg-orange-500 hover:bg-orange-600 text-white"
+          className="bg-orange-500 hover:bg-orange-600 text-white self-start shrink-0"
         >
           <FaPlus className="w-5 h-5 mr-2" />
           Agregar
@@ -156,9 +156,9 @@ export default function NinosPage() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>Lista de Niños</CardTitle>
-            <div className="relative w-64">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <CardTitle className="text-xl sm:text-2xl">Lista de Niños</CardTitle>
+            <div className="relative w-full sm:w-64">
               <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <Input
                 type="text"
@@ -212,7 +212,49 @@ export default function NinosPage() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
+              <div className="md:hidden divide-y divide-gray-100">
+                {ninos.map((nino) => {
+                  const nombre =
+                    [
+                      nino.primerNombre,
+                      nino.segundoNombre,
+                      nino.primerApellido,
+                      nino.segundoApellido,
+                    ]
+                      .filter(Boolean)
+                      .join(' ') || 'Sin nombre';
+                  return (
+                    <article key={nino.id} className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          {nino.codigo ? (
+                            <span className="inline-block px-2 py-0.5 text-xs font-bold font-mono bg-orange-50 text-orange-700 border border-orange-200 rounded">
+                              {nino.codigo}
+                            </span>
+                          ) : (
+                            <span className="text-gray-400 text-xs">Sin código</span>
+                          )}
+                          <p className="mt-1 font-semibold text-gray-900 leading-snug">
+                            {nombre}
+                          </p>
+                        </div>
+                        <NinoAcciones
+                          onQr={() => setQrModalNino(nino)}
+                          onEdit={() => handleEdit(nino)}
+                          onDelete={isAdmin ? () => handleDelete(nino.id) : undefined}
+                        />
+                      </div>
+                      <div className="flex items-center gap-2 text-sm text-gray-600">
+                        <span>{nino.edad} años</span>
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                          {nino.sexo === 'masculino' ? 'Masculino' : 'Femenino'}
+                        </span>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+              <div className="hidden md:block overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -254,35 +296,11 @@ export default function NinosPage() {
                           </span>
                         </TableCell>
                         <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setQrModalNino(nino)}
-                              className="text-orange-600 hover:text-orange-700 hover:bg-orange-50"
-                              title="Ver / Imprimir Carnet QR"
-                            >
-                              <FaQrcode className="w-4 h-4" />
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleEdit(nino)}
-                              title="Editar"
-                            >
-                              <FaEdit className="w-4 h-4" />
-                            </Button>
-                            {isAdmin && (
-                              <Button
-                                variant="destructive"
-                                size="sm"
-                                onClick={() => handleDelete(nino.id)}
-                                title="Eliminar"
-                              >
-                                <FaTrash className="w-4 h-4" />
-                              </Button>
-                            )}
-                          </div>
+                          <NinoAcciones
+                            onQr={() => setQrModalNino(nino)}
+                            onEdit={() => handleEdit(nino)}
+                            onDelete={isAdmin ? () => handleDelete(nino.id) : undefined}
+                          />
                         </TableCell>
                       </TableRow>
                     ))}
@@ -317,6 +335,38 @@ export default function NinosPage() {
           nino={qrModalNino}
           onClose={() => setQrModalNino(null)}
         />
+      )}
+    </div>
+  );
+}
+
+function NinoAcciones({
+  onQr,
+  onEdit,
+  onDelete,
+}: {
+  onQr: () => void;
+  onEdit: () => void;
+  onDelete?: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-end gap-2 shrink-0">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={onQr}
+        className="text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+        title="Ver / Imprimir Carnet QR"
+      >
+        <FaQrcode className="w-4 h-4" />
+      </Button>
+      <Button variant="outline" size="sm" onClick={onEdit} title="Editar">
+        <FaEdit className="w-4 h-4" />
+      </Button>
+      {onDelete && (
+        <Button variant="destructive" size="sm" onClick={onDelete} title="Eliminar">
+          <FaTrash className="w-4 h-4" />
+        </Button>
       )}
     </div>
   );

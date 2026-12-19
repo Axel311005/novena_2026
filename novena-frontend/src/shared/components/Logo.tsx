@@ -20,10 +20,14 @@ export function Logo({
       >
         <div className="shrink-0 flex items-center justify-center">
           <img
-            src={lightMode ? "/jubileo-2025.png" : "/SMA.png"}
-            alt="Parroquia Santa María de los Ángeles"
-            className="h-12 w-auto object-contain max-w-[48px]"
-            style={{ transform: 'scale(1.5)' }}
+            src={lightMode ? "/logo-pastoral-comunicacion.png" : "/SMA.png"}
+            alt={lightMode ? "Pastoral de Comunicación" : "Parroquia Santa María de los Ángeles"}
+            className={
+              lightMode
+                ? "h-16 w-16 object-contain"
+                : "h-12 w-auto object-contain max-w-[48px]"
+            }
+            style={lightMode ? undefined : { transform: 'scale(1.5)' }}
             onError={(e) => {
               // Fallback si la imagen no existe
               const target = e.target as HTMLImageElement;

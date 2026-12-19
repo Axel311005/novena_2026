@@ -121,7 +121,7 @@ export default function UsersPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
             Gestión de Usuarios
           </h1>
           <p className="text-gray-600 mt-1">
@@ -130,7 +130,7 @@ export default function UsersPage() {
         </div>
         <Button
           onClick={() => setIsFormOpen(true)}
-          className="bg-orange-500 hover:bg-orange-600 text-white"
+          className="bg-orange-500 hover:bg-orange-600 text-white self-start shrink-0"
         >
           <FaPlus className="w-5 h-5 mr-2" />
           Crear Usuario
@@ -138,7 +138,7 @@ export default function UsersPage() {
       </div>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+        <CardHeader className="flex flex-col gap-2 space-y-0 pb-2 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="text-lg font-bold flex items-center gap-2">
             <FaUsers className="w-5 h-5 text-orange-500" />
             Usuarios registrados
@@ -186,7 +186,62 @@ export default function UsersPage() {
               </p>
             </div>
           ) : (
-            <div className="rounded-xl border border-gray-200 overflow-x-auto">
+            <>
+            <div className="md:hidden space-y-3">
+              {users.map((user) => {
+                const isSelf = user.id === currentUserId;
+                const role = resolveRole(user.roles);
+                const estadoValue = resolveEstadoSelect(user.estado);
+                const rowBusy =
+                  isUpdating &&
+                  (rolesMutation.variables?.userId === user.id ||
+                    estadoMutation.variables?.userId === user.id);
+
+                return (
+                  <article
+                    key={user.id}
+                    className="rounded-xl border border-gray-200 p-4 space-y-3"
+                  >
+                    <UserEmailCell user={user} isSelf={isSelf} />
+                    <div className="grid grid-cols-1 gap-3">
+                      <label className="space-y-1">
+                        <span className="text-xs font-medium text-gray-500">Rol</span>
+                        <RoleSelect
+                          role={role}
+                          disabled={rowBusy}
+                          isSelf={isSelf}
+                          onChange={(value) =>
+                            rolesMutation.mutate({ userId: user.id, role: value })
+                          }
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-xs font-medium text-gray-500">Estado</span>
+                        <EstadoSelect
+                          estado={user.estado}
+                          value={estadoValue}
+                          disabled={rowBusy || isSelf}
+                          isSelf={isSelf}
+                          onChange={(value) =>
+                            estadoMutation.mutate({ userId: user.id, estado: value })
+                          }
+                        />
+                      </label>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-9 text-xs w-full"
+                      onClick={() => setPasswordUser(user)}
+                    >
+                      <FaKey className="w-3.5 h-3.5 mr-1.5" />
+                      Restablecer
+                    </Button>
+                  </article>
+                );
+              })}
+            </div>
+            <div className="hidden md:block rounded-xl border border-gray-200 overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-gray-50/80">
@@ -212,61 +267,25 @@ export default function UsersPage() {
                           <UserEmailCell user={user} isSelf={isSelf} />
                         </TableCell>
                         <TableCell>
-                          <Select
-                            value={role}
+                          <RoleSelect
+                            role={role}
                             disabled={rowBusy}
-                            onValueChange={(value: UserAppRole) => {
-                              if (value === role) return;
-                              rolesMutation.mutate({
-                                userId: user.id,
-                                role: value,
-                              });
-                            }}
-                          >
-                            <SelectTrigger
-                              className="h-9 text-xs min-w-[130px]"
-                              title={
-                                isSelf
-                                  ? 'Puede cambiar su rol si hay otro admin activo'
-                                  : undefined
-                              }
-                            >
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="admin">Administrador</SelectItem>
-                              <SelectItem value="apuntador">Apuntador</SelectItem>
-                            </SelectContent>
-                          </Select>
+                            isSelf={isSelf}
+                            onChange={(value) =>
+                              rolesMutation.mutate({ userId: user.id, role: value })
+                            }
+                          />
                         </TableCell>
                         <TableCell>
-                          <Select
+                          <EstadoSelect
+                            estado={user.estado}
                             value={estadoValue}
                             disabled={rowBusy || isSelf}
-                            onValueChange={(value: UserEstadoValue) => {
-                              if (value === estadoValue) return;
-                              estadoMutation.mutate({
-                                userId: user.id,
-                                estado: value,
-                              });
-                            }}
-                          >
-                            <SelectTrigger
-                              className="h-9 text-xs min-w-[130px]"
-                              title={
-                                isSelf
-                                  ? 'No puede desactivar su propia cuenta'
-                                  : undefined
-                              }
-                            >
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="ACTIVO">Activo</SelectItem>
-                              <SelectItem value="INACTIVO">Inactivo</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          {estadoHint(user.estado)}
+                            isSelf={isSelf}
+                            onChange={(value) =>
+                              estadoMutation.mutate({ userId: user.id, estado: value })
+                            }
+                          />
                         </TableCell>
                         <TableCell>
                           <Button
@@ -285,6 +304,7 @@ export default function UsersPage() {
                 </TableBody>
               </Table>
             </div>
+            </>
           )}
         </CardContent>
       </Card>
@@ -300,6 +320,79 @@ export default function UsersPage() {
         />
       ) : null}
     </div>
+  );
+}
+
+function RoleSelect({
+  role,
+  disabled,
+  isSelf,
+  onChange,
+}: {
+  role: UserAppRole;
+  disabled: boolean;
+  isSelf: boolean;
+  onChange: (value: UserAppRole) => void;
+}) {
+  return (
+    <Select
+      value={role}
+      disabled={disabled}
+      onValueChange={(value: UserAppRole) => {
+        if (value === role) return;
+        onChange(value);
+      }}
+    >
+      <SelectTrigger
+        className="h-9 text-xs w-full min-w-[130px]"
+        title={isSelf ? 'Puede cambiar su rol si hay otro admin activo' : undefined}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="admin">Administrador</SelectItem>
+        <SelectItem value="apuntador">Apuntador</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
+function EstadoSelect({
+  estado,
+  value,
+  disabled,
+  isSelf,
+  onChange,
+}: {
+  estado: string;
+  value: UserEstadoValue;
+  disabled: boolean;
+  isSelf: boolean;
+  onChange: (value: UserEstadoValue) => void;
+}) {
+  return (
+    <>
+      <Select
+        value={value}
+        disabled={disabled}
+        onValueChange={(next: UserEstadoValue) => {
+          if (next === value) return;
+          onChange(next);
+        }}
+      >
+        <SelectTrigger
+          className="h-9 text-xs w-full min-w-[130px]"
+          title={isSelf ? 'No puede desactivar su propia cuenta' : undefined}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="ACTIVO">Activo</SelectItem>
+          <SelectItem value="INACTIVO">Inactivo</SelectItem>
+        </SelectContent>
+      </Select>
+      {estadoHint(estado)}
+    </>
   );
 }
 

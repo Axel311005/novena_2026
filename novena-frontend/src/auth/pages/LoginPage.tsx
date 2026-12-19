@@ -8,7 +8,6 @@ import { loginAction } from '../actions/login.action';
 import { useAuthStore } from '../store/auth.store';
 import { checkAuthAction } from '../actions/check-status';
 import { hasAdminPanelAccess } from '@/shared/api/interceptors';
-import { Logo } from '@/shared/components/Logo';
 import { Footer } from '@/shared/components/Footer';
 
 interface LoginFormData {
@@ -134,21 +133,35 @@ export default function LoginPage() {
           {/* Panel central */}
           <div className="bg-slate-800/90 backdrop-blur-xl border border-slate-700/50 rounded-3xl p-8 shadow-2xl">
             {/* Logo e ícono */}
-            <div className="text-center mb-8">
+            <div className="text-center mb-6">
               <motion.div
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ delay: 0.2, duration: 0.5 }}
-                className="flex items-center justify-center mb-6"
+                className="flex items-center justify-center mb-4"
               >
-                <Logo
-                  variant="full"
-                  showText={true}
-                  className="justify-center"
-                  lightMode={true}
-                />
+                <div className="flex flex-wrap items-center justify-center gap-4">
+                  <div className="h-16 w-[200px] overflow-hidden flex items-center justify-center">
+                    <img
+                      src="/SMA.png"
+                      alt="Parroquia Santa María de los Ángeles"
+                      className="h-[280px] w-auto max-w-none"
+                    />
+                  </div>
+                  <img
+                    src="/logo-pastoral-comunicacion.png"
+                    alt="Pastoral de Comunicación"
+                    className="h-20 w-20 object-contain"
+                  />
+                </div>
               </motion.div>
-              <h1 className="text-4xl font-bold text-white mb-2">
+              <p className="text-xl font-semibold text-white leading-tight">
+                Parroquia Santa María
+              </p>
+              <p className="text-base text-slate-200 leading-tight mb-3">
+                de los Ángeles
+              </p>
+              <h1 className="text-base font-medium text-slate-200 mb-1">
                 Novena del Niño Dios
               </h1>
               <p className="text-slate-300 text-sm">

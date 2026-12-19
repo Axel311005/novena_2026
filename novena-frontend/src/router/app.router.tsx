@@ -16,6 +16,7 @@ const ScannerPage = lazy(
 );
 const ReportsPage = lazy(() => import('../reports/pages/ReportsPage'));
 import UsersPage from '../users/pages/UsersPage';
+const AuditoriaPage = lazy(() => import('../auditoria/pages/AuditoriaPage'));
 const PrintCarnetsPage = lazy(
   () => import('../ninos/pages/PrintCarnetsPage')
 );
@@ -101,6 +102,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute requiredRoles={['admin']}>
             <UsersPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'auditoria',
+        element: (
+          <ProtectedRoute requiredRoles={['admin']}>
+            <AuditoriaPage />
           </ProtectedRoute>
         ),
       },

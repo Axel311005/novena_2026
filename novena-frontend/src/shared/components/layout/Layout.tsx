@@ -11,6 +11,7 @@ import {
   FaBell,
   FaQrcode,
   FaIdCard,
+  FaClipboardList,
 } from 'react-icons/fa';
 import { Button } from '../ui/button';
 import { Logo } from '../Logo';
@@ -127,6 +128,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   <FaUserPlus className="w-5 h-5 shrink-0 text-green-600" />
                   {sidebarOpen && <span>Usuarios</span>}
                 </button>
+                <button
+                  onClick={() => navigate('/admin/auditoria')}
+                  className={`w-full flex items-center rounded-lg text-gray-700 hover:bg-orange-50 hover:text-orange-600 transition-colors ${
+                    sidebarOpen ? 'gap-3 px-4 py-3' : 'justify-center p-3'
+                  }`}
+                >
+                  <FaClipboardList className="w-5 h-5 shrink-0 text-orange-500" />
+                  {sidebarOpen && <span>Auditoría</span>}
+                </button>
               </>
             )}
           </nav>
@@ -240,6 +250,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     <FaUserPlus className="w-5 h-5 shrink-0 text-green-600" />
                     <span>Usuarios</span>
                   </button>
+                  <button
+                    onClick={() => {
+                      navigate('/admin/auditoria');
+                      setMobileDrawerOpen(false);
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 hover:bg-orange-50 hover:text-orange-600 transition-colors"
+                  >
+                    <FaClipboardList className="w-5 h-5 shrink-0 text-orange-500" />
+                    <span>Auditoría</span>
+                  </button>
                 </>
               )}
             </nav>
@@ -274,9 +294,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-3">
             <div className="hidden md:block shrink-0">
               <img
-                src="/jubileo-2025.png"
-                alt="Jubileo 2025 - Peregrinos de Esperanza"
-                className="h-12 max-w-[120px] w-auto object-contain cursor-pointer"
+                src="/logo-pastoral-comunicacion.png"
+                alt="Pastoral de Comunicación"
+                className="h-12 w-12 object-contain cursor-pointer"
                 onClick={() => navigate('/admin')}
                 onError={(e) => {
                   const target = e.target as HTMLImageElement;
@@ -294,7 +314,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Content */}
-        <main className="flex-1 overflow-y-auto p-4 md:p-6 bg-white">
+        <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 md:p-6 bg-white">
           {children}
         </main>
       </div>

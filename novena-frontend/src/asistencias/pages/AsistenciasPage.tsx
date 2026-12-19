@@ -259,7 +259,7 @@ export default function AsistenciasPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
             Control de Asistencias
           </h1>
           <p className="text-gray-600 mt-1">
@@ -288,9 +288,9 @@ export default function AsistenciasPage() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>Lista de Asistencias</CardTitle>
-            <div className="relative w-64">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <CardTitle className="text-xl sm:text-2xl">Lista de Asistencias</CardTitle>
+            <div className="relative w-full sm:w-64">
               <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <Input
                 type="text"
@@ -342,7 +342,75 @@ export default function AsistenciasPage() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
+              <div className="md:hidden divide-y divide-gray-100">
+                {asistencias.map((asistencia) => {
+                  const nino = ninos.find((n) => n.id === asistencia.kidId);
+                  const diasAsistidos = getDiasAsistidos(asistencia);
+                  const nombre = nino
+                    ? [
+                        nino.primerNombre,
+                        nino.segundoNombre,
+                        nino.primerApellido,
+                        nino.segundoApellido,
+                      ]
+                        .filter(Boolean)
+                        .join(' ') || 'Sin nombre'
+                    : 'Sin nombre';
+                  return (
+                    <article key={asistencia.id} className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-gray-900 leading-snug">{nombre}</p>
+                          <p className="text-sm text-gray-600 mt-0.5">
+                            {nino
+                              ? `${nino.edad} ${nino.edad === 1 ? 'año' : 'años'}`
+                              : 'Sin edad'}
+                          </p>
+                        </div>
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 shrink-0">
+                          {diasAsistidos}/9
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-9 gap-1">
+                        {Array.from({ length: 9 }).map((_, i) => {
+                          const asistio = Boolean(
+                            asistencia[`day${i + 1}` as keyof Asistencia],
+                          );
+                          return (
+                            <div key={`card-day-${asistencia.id}-${i + 1}`} className="text-center">
+                              <p className="text-[10px] text-gray-500">{i + 1}</p>
+                              {asistio ? (
+                                <FaCheckCircle className="w-4 h-4 text-green-500 mx-auto" />
+                              ) : (
+                                <FaTimesCircle className="w-4 h-4 text-red-400 mx-auto" />
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <div className="flex items-center justify-end gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleEdit(asistencia)}
+                        >
+                          <FaEdit className="w-4 h-4" />
+                        </Button>
+                        {isAdmin && (
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => handleDelete(asistencia.id)}
+                          >
+                            <FaTrash className="w-4 h-4" />
+                          </Button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+              <div className="hidden md:block overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>

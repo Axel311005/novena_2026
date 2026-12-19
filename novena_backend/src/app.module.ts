@@ -9,6 +9,7 @@ import { AsistenciaModule } from './asistencia/asistencia.module';
 import { ReportsModule } from './reports/reports.module';
 import { StatsModule } from './stats/stats.module';
 import { ConfiguracionModule } from './configuracion/configuracion.module';
+import { AuditoriaModule } from './auditoria/auditoria.module';
 import { User } from './auth/entities/user.entity';
 import { LoginAttempt } from './auth/entities/login-attempt.entity';
 import { Kid } from './kid/entities/kid.entity';
@@ -54,6 +55,7 @@ import { Configuracion } from './configuracion/entities/configuracion.entity';
     ReportsModule,
     StatsModule,
     ConfiguracionModule,
+    AuditoriaModule,
   ],
   controllers: [AppController],
   providers: [AppService],

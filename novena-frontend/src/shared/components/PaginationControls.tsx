@@ -44,9 +44,8 @@ export function PaginationControls({
   const canGoNext = currentPage < calculatedTotalPages;
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-4 py-3 bg-gray-50 border-t border-gray-200">
-      {/* Información de registros */}
-      <div className="text-sm text-gray-600 order-2 sm:order-1">
+    <div className="flex w-full min-w-0 flex-col items-stretch gap-3 bg-gray-50 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4 border-t border-gray-200">
+      <div className="text-center text-sm text-gray-600 sm:text-left">
         Mostrando{' '}
         <span className="font-semibold text-gray-900">{startItem}</span> a{' '}
         <span className="font-semibold text-gray-900">{endItem}</span> de{' '}
@@ -54,13 +53,9 @@ export function PaginationControls({
         registros
       </div>
 
-      {/* Controles de paginación */}
-      <div className="flex items-center gap-2 sm:gap-3 order-1 sm:order-2">
-        {/* Selector de límite */}
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-gray-600 whitespace-nowrap">
-            Mostrar:
-          </span>
+      <div className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
+        <div className="flex items-center justify-between gap-2 sm:justify-start">
+          <span className="text-sm text-gray-600">Mostrar</span>
           <Select
             value={String(itemsPerPage)}
             onValueChange={(value) => onLimitChange(parseInt(value, 10))}
@@ -82,31 +77,29 @@ export function PaginationControls({
           </Select>
         </div>
 
-        {/* Botones de navegación */}
-        <div className="flex items-center gap-1">
+        <div className="grid w-full min-w-0 grid-cols-[2rem_2rem_minmax(0,1fr)_2rem_2rem] items-center gap-1 sm:flex sm:w-auto">
           <Button
             variant="outline"
             size="sm"
             onClick={() => onPageChange(1)}
             disabled={!canGoPrevious}
-            className="h-9 px-2 sm:px-3 border-2 disabled:opacity-50"
+            className="h-9 w-8 px-0 border-2 disabled:opacity-50"
             aria-label="Primera página"
           >
-            <FaAngleDoubleLeft className="h-4 w-4 sm:h-5 sm:w-5" />
+            <FaAngleDoubleLeft className="h-3.5 w-3.5" />
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={() => onPageChange(currentPage - 1)}
             disabled={!canGoPrevious}
-            className="h-9 px-2 sm:px-3 border-2 disabled:opacity-50"
+            className="h-9 w-8 px-0 border-2 disabled:opacity-50"
             aria-label="Página anterior"
           >
-            <FaChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" />
+            <FaChevronLeft className="h-3.5 w-3.5" />
           </Button>
 
-          {/* Indicador de página */}
-          <div className="px-3 sm:px-4 py-1.5 text-sm font-medium text-gray-700 bg-white border-2 border-gray-300 rounded-md min-w-[80px] text-center">
+          <div className="truncate px-1 py-1.5 text-center text-sm font-medium text-gray-700 bg-white border-2 border-gray-300 rounded-md sm:min-w-[4.5rem] sm:px-3">
             {currentPage} / {calculatedTotalPages}
           </div>
 
@@ -115,20 +108,20 @@ export function PaginationControls({
             size="sm"
             onClick={() => onPageChange(currentPage + 1)}
             disabled={!canGoNext}
-            className="h-9 px-2 sm:px-3 border-2 disabled:opacity-50"
+            className="h-9 w-8 px-0 border-2 disabled:opacity-50"
             aria-label="Página siguiente"
           >
-            <FaChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
+            <FaChevronRight className="h-3.5 w-3.5" />
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={() => onPageChange(calculatedTotalPages)}
             disabled={!canGoNext}
-            className="h-9 px-2 sm:px-3 border-2 disabled:opacity-50"
+            className="h-9 w-8 px-0 border-2 disabled:opacity-50"
             aria-label="Última página"
           >
-            <FaAngleDoubleRight className="h-4 w-4 sm:h-5 sm:w-5" />
+            <FaAngleDoubleRight className="h-3.5 w-3.5" />
           </Button>
         </div>
       </div>

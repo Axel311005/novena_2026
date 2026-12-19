@@ -27,6 +27,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui
 import type { ScanQrResponse } from '../types/asistencia.interface';
 
 // Generador de sonido con Web Audio API
+const readScanError = (error: any): string => {
+  const raw = error?.response?.data?.message ?? error?.message;
+  if (Array.isArray(raw)) return raw.filter(Boolean).join('. ');
+  if (typeof raw === 'string' && raw.trim()) return raw;
+  return 'Error al procesar el código';
+};
+
 const playBeep = (type: 'success' | 'warning' | 'error') => {
   try {
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
@@ -72,16 +79,18 @@ export default function ScannerPage() {
   const lastScannedCodeRef = useRef<string | null>(null);
   const lastScannedTimeRef = useRef<number>(0);
   const isProcessingRef = useRef(false);
+  const scanSourceRef = useRef<'camera' | 'manual'>('manual');
 
   const [activeTab, setActiveTab] = useState<'camera' | 'manual'>('camera');
   const [cameraActive, setCameraActive] = useState(false);
   const [isInitializing, setIsInitializing] = useState(false);
-  const [isScanningPaused, setIsScanningPaused] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [manualCode, setManualCode] = useState('');
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [lastScanResult, setLastScanResult] = useState<ScanQrResponse | null>(null);
   const [recentScans, setRecentScans] = useState<ScanQrResponse[]>([]);
+  const [cameraOverlay, setCameraOverlay] = useState<'pending' | 'done' | null>(null);
+  const [overlayError, setOverlayError] = useState<string | null>(null);
 
   const { data: config } = useQuery({
     queryKey: ['configuracion'],
@@ -104,7 +113,10 @@ export default function ScannerPage() {
         playBeep(data.status === 'registrado' ? 'success' : 'warning');
       }
 
-      if (data.status === 'registrado') {
+      if (scanSourceRef.current === 'camera') {
+        setOverlayError(null);
+        setCameraOverlay('done');
+      } else if (data.status === 'registrado') {
         toast.success(data.message);
       } else {
         toast.info(data.message);
@@ -117,7 +129,13 @@ export default function ScannerPage() {
     },
     onError: (error: any) => {
       if (soundEnabled) playBeep('error');
-      toast.error(error?.message || 'Error al procesar el código');
+      const message = readScanError(error);
+      if (scanSourceRef.current === 'camera') {
+        setOverlayError(message);
+        setCameraOverlay('done');
+      } else {
+        toast.error(message);
+      }
     },
   });
 
@@ -144,7 +162,9 @@ export default function ScannerPage() {
       isProcessingRef.current = true;
       lastScannedCodeRef.current = cleanCode;
       lastScannedTimeRef.current = now;
-      setIsScanningPaused(true);
+      scanSourceRef.current = 'camera';
+      setOverlayError(null);
+      setCameraOverlay('pending');
 
       // Pausar decodificador temporalmente mientras se procesa
       try {
@@ -164,11 +184,11 @@ export default function ScannerPage() {
         },
         {
           onSettled: () => {
-            // Reanudar después de 2.2 segundos para dar tiempo a retirar el carnet
+            // Reanudar después de 3.5 segundos para poder leer el nombre y los días
             setTimeout(() => {
               isProcessingRef.current = false;
               if (mountedRef.current) {
-                setIsScanningPaused(false);
+                setCameraOverlay(null);
               }
               try {
                 if (scannerRef.current && scannerRef.current.isScanning) {
@@ -177,7 +197,7 @@ export default function ScannerPage() {
               } catch (e) {
                 // Ignorar
               }
-            }, 2200);
+            }, 3500);
           },
         }
       );
@@ -284,6 +304,7 @@ export default function ScannerPage() {
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!manualCode.trim() || scanMutation.isPending) return;
+    scanSourceRef.current = 'manual';
     scanMutation.mutate({
       qrCode: manualCode.trim(),
       dia: activeDayRef.current || 1,
@@ -414,13 +435,50 @@ export default function ScannerPage() {
                     className="w-full h-full [&_video]:object-cover [&_video]:w-full [&_video]:h-full"
                   />
 
-                  {isScanningPaused && !cameraError && (
-                    <div className="absolute inset-0 bg-emerald-950/60 backdrop-blur-[2px] flex flex-col items-center justify-center text-white z-10 pointer-events-none transition-all">
-                      <div className="w-14 h-14 rounded-full bg-emerald-500 flex items-center justify-center mb-2 text-white shadow-xl animate-bounce">
-                        <FaCheckCircle className="w-8 h-8" />
-                      </div>
-                      <p className="text-sm font-bold text-white tracking-wide">¡QR Procesado!</p>
-                      <p className="text-[11px] text-emerald-200 mt-0.5">Listo para el siguiente carnet...</p>
+                  {cameraOverlay && !cameraError && (
+                    <div
+                      className={`absolute inset-0 backdrop-blur-[2px] flex flex-col items-center justify-center text-center text-white z-[15] px-5 pointer-events-none transition-all ${
+                        cameraOverlay === 'pending'
+                          ? 'bg-gray-950/80'
+                          : overlayError
+                            ? 'bg-red-950/90'
+                            : lastScanResult?.status === 'ya_registrado'
+                              ? 'bg-amber-950/90'
+                              : 'bg-emerald-950/90'
+                      }`}
+                    >
+                      {cameraOverlay === 'pending' ? (
+                        <>
+                          <div className="w-14 h-14 border-4 border-white/30 border-t-white rounded-full animate-spin mb-4" />
+                          <p className="text-2xl font-bold">Marcando…</p>
+                        </>
+                      ) : overlayError ? (
+                        <>
+                          <FaExclamationCircle className="w-16 h-16 text-red-200 mb-3" />
+                          <p className="text-2xl font-bold leading-tight">No se pudo marcar</p>
+                          <p className="text-lg text-red-100 mt-3 leading-snug">{overlayError}</p>
+                        </>
+                      ) : lastScanResult ? (
+                        <>
+                          {lastScanResult.status === 'registrado' ? (
+                            <FaCheckCircle className="w-16 h-16 text-emerald-200 mb-3" />
+                          ) : (
+                            <FaExclamationCircle className="w-16 h-16 text-amber-200 mb-3" />
+                          )}
+                          <p className="text-2xl font-bold leading-tight">
+                            {getKidFullName(lastScanResult.kid)}
+                          </p>
+                          <p className="text-lg font-semibold mt-2 text-white/90">
+                            {lastScanResult.status === 'registrado'
+                              ? `Día ${lastScanResult.dia} registrado`
+                              : `Ya tenía el día ${lastScanResult.dia}`}
+                          </p>
+                          <p className="text-5xl font-black mt-4 leading-none">
+                            {lastScanResult.diasAsistidos}
+                            <span className="text-2xl font-bold"> de 9 días</span>
+                          </p>
+                        </>
+                      ) : null}
                     </div>
                   )}
 
