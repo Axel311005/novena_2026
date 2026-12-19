@@ -7,8 +7,9 @@ import {
 import { Response } from 'express';
 import { ReportsService } from './reports.service';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { Auth } from '../auth/decorators';
+import { Auth, GetUser } from '../auth/decorators';
 import { ValidRoles } from '../auth/interfaces/valid-roles';
+import { User } from '../auth/entities/user.entity';
 
 @ApiTags('Reportes')
 @Controller('reports')
@@ -41,6 +42,23 @@ export class ReportsController {
       res.status(500).json({
         statusCode: 500,
         message: 'Error al generar el reporte PDF',
+      });
+    }
+  }
+
+  @Get('stats-pdf')
+  @Auth(ValidRoles.admin)
+  @ApiOperation({ summary: 'Generar PDF de estadísticas del inicio' })
+  @Header('Content-Type', 'application/pdf')
+  @Header('Content-Disposition', 'attachment; filename="estadisticas-novena.pdf"')
+  async generateStatsPdf(@GetUser() user: User, @Res() res: Response) {
+    try {
+      const buffer = await this.reportsService.generateStatsPdfReport(user.email);
+      res.send(buffer);
+    } catch (error) {
+      res.status(500).json({
+        statusCode: 500,
+        message: 'Error al generar el reporte de estadísticas',
       });
     }
   }

@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   FaUsers,
   FaCalendarAlt,
@@ -8,8 +9,14 @@ import {
   FaChartBar,
   FaMale,
   FaFemale,
+  FaDownload,
+  FaSpinner,
 } from 'react-icons/fa';
+import { toast } from 'sonner';
 import { getDashboardStats, getStatsByDay, getStatsByAge, getStatsBySex } from '@/stats/actions';
+import { downloadStatsPdfReport } from '@/reports/actions';
+import { useAuthStore } from '@/auth/store/auth.store';
+import { Button } from '@/shared/components/ui/button';
 import {
   Card,
   CardContent,
@@ -18,6 +25,20 @@ import {
 } from '@/shared/components/ui/card';
 
 export default function DashboardPage() {
+  const isAdmin = useAuthStore((state) => state.user?.roles.includes('admin') ?? false);
+  const [downloading, setDownloading] = useState(false);
+  const pdfMutation = useMutation({
+    mutationFn: downloadStatsPdfReport,
+    onSuccess: () => {
+      toast.success('PDF de estadísticas descargado');
+      setDownloading(false);
+    },
+    onError: (error: any) => {
+      toast.error(error?.message || 'No se pudo descargar el PDF');
+      setDownloading(false);
+    },
+  });
+
   const { data: stats, isLoading: isLoadingStats } = useQuery({
     queryKey: ['dashboard-stats'],
     queryFn: getDashboardStats,
@@ -60,9 +81,28 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-        <p className="text-gray-600 mt-1">Resumen de la gestión de la novena</p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
+          <p className="text-gray-600 mt-1">Resumen de la gestión de la novena</p>
+        </div>
+        {isAdmin && (
+          <Button
+            onClick={() => {
+              setDownloading(true);
+              pdfMutation.mutate();
+            }}
+            disabled={downloading}
+            className="bg-orange-500 hover:bg-orange-600 text-white self-start"
+          >
+            {downloading ? (
+              <FaSpinner className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <FaDownload className="w-4 h-4 mr-2" />
+            )}
+            Descargar PDF
+          </Button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">

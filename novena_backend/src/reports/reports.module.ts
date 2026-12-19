@@ -8,6 +8,8 @@ import { ExcelReportService } from './services/excel-report.service';
 import { Kid } from '../kid/entities/kid.entity';
 import { Asistencia } from '../asistencia/entities/asistencia.entity';
 import { AuthModule } from '../auth/auth.module';
+import { StatsModule } from '../stats/stats.module';
+import { StatsPdfReportService } from './services/stats-pdf-report.service';
 
 @Module({
   controllers: [ReportsController],
@@ -16,10 +18,12 @@ import { AuthModule } from '../auth/auth.module';
     ReportsDataService,
     PdfReportService,
     ExcelReportService,
+    StatsPdfReportService,
   ],
   imports: [
     TypeOrmModule.forFeature([Kid, Asistencia]),
     AuthModule,
+    StatsModule,
   ],
   exports: [ReportsService],
 })
