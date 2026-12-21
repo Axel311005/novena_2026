@@ -37,8 +37,20 @@ export interface AuditoriaConfiguracion {
   updatedAt: string;
 }
 
+export interface AuditoriaReimpresion {
+  id: number;
+  kidId: number | null;
+  codigo: string | null;
+  nombre: string;
+  solicitadaPorEmail: string;
+  solicitadaAt: string;
+  impresaPorEmail: string;
+  impresaAt: string | null;
+}
+
 export interface AuditoriaResponse {
   ninos: AuditoriaPagina<AuditoriaNino>;
   asistencias: AuditoriaPagina<AuditoriaAsistencia>;
+  reimpresiones: AuditoriaPagina<AuditoriaReimpresion>;
   configuracion: AuditoriaConfiguracion | null;
 }

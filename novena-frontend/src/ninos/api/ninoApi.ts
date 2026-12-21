@@ -1,5 +1,5 @@
 import { novenaApi } from '@/shared/api/novenaApi';
-import type { Nino, CreateNinoDto, UpdateNinoDto } from '../types/nino.interface';
+import type { Nino, CreateNinoDto, UpdateNinoDto, CarnetReimpresionHistorial } from '../types/nino.interface';
 import type { PaginatedResponse } from '@/shared/types/pagination';
 
 export interface GetNinosParams {
@@ -69,6 +69,19 @@ export const ninoApi = {
 
   setCarnetsImpresos: async (ids: number[], impreso: boolean): Promise<void> => {
     await novenaApi.patch('/kids/carnets/impresos', { ids, impreso });
+  },
+
+  solicitarReimpresion: async (kidId: number): Promise<void> => {
+    await novenaApi.post('/kids/carnets/reimpresiones', { kidId });
+  },
+
+  cancelarReimpresion: async (id: number): Promise<void> => {
+    await novenaApi.patch(`/kids/carnets/reimpresiones/${id}/cancelar`);
+  },
+
+  getReimpresiones: async (): Promise<CarnetReimpresionHistorial[]> => {
+    const { data } = await novenaApi.get<CarnetReimpresionHistorial[]>('/kids/carnets/reimpresiones');
+    return data;
   },
 
   delete: async (id: number): Promise<void> => {

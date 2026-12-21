@@ -10,7 +10,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { KidService } from './kid.service';
-import { CreateKidDto, MarkCarnetsImpresosDto, UpdateKidDto } from './dto';
+import { CreateKidDto, MarkCarnetsImpresosDto, SolicitarReimpresionDto, UpdateKidDto } from './dto';
 import { GetUser } from '../auth/decorators/get-user.decorator';
 import { User } from '../auth/entities/user.entity';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
@@ -64,6 +64,30 @@ export class KidController {
     @GetUser() user: User,
   ) {
     return this.kidService.setCarnetsImpresos(dto, user);
+  }
+
+  @Get('carnets/reimpresiones')
+  @Auth(ValidRoles.admin)
+  @ApiOperation({ summary: 'Historial de carnets reimpresos (solo admin)' })
+  listarReimpresiones() {
+    return this.kidService.listarReimpresionesImpresas();
+  }
+
+  @Post('carnets/reimpresiones')
+  @Auth(ValidRoles.admin)
+  @ApiOperation({ summary: 'Encolar un carnet ya impreso para reimpresión' })
+  solicitarReimpresion(
+    @Body() dto: SolicitarReimpresionDto,
+    @GetUser() user: User,
+  ) {
+    return this.kidService.solicitarReimpresion(dto, user);
+  }
+
+  @Patch('carnets/reimpresiones/:id/cancelar')
+  @Auth(ValidRoles.admin)
+  @ApiOperation({ summary: 'Sacar un carnet de la cola de reimpresión' })
+  cancelarReimpresion(@Param('id', ParseIntPipe) id: number) {
+    return this.kidService.cancelarReimpresion(id);
   }
 
   @Get(':id')

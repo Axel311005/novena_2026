@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { Kid } from '../kid/entities/kid.entity';
 import { Asistencia } from '../asistencia/entities/asistencia.entity';
 import { Configuracion } from '../configuracion/entities/configuracion.entity';
+import { CarnetReimpresion } from '../kid/entities/carnet-reimpresion.entity';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { User } from '../auth/entities/user.entity';
 
@@ -19,6 +20,8 @@ export class AuditoriaService {
     private readonly asistenciaRepository: Repository<Asistencia>,
     @InjectRepository(Configuracion)
     private readonly configuracionRepository: Repository<Configuracion>,
+    @InjectRepository(CarnetReimpresion)
+    private readonly reimpresionRepository: Repository<CarnetReimpresion>,
   ) {}
 
   async find(pagination: PaginationQueryDto) {
@@ -26,13 +29,50 @@ export class AuditoriaService {
     const offset = pagination.offset ?? 0;
     const q = pagination.q?.trim();
 
-    const [ninos, asistencias, configuracion] = await Promise.all([
+    const [ninos, asistencias, reimpresiones, configuracion] = await Promise.all([
       this.findNinos(limit, offset, q),
       this.findAsistencias(limit, offset, q),
+      this.findReimpresiones(limit, offset, q),
       this.findConfiguracion(),
     ]);
 
-    return { ninos, asistencias, configuracion };
+    return { ninos, asistencias, reimpresiones, configuracion };
+  }
+
+  private async findReimpresiones(limit: number, offset: number, q?: string) {
+    const query = this.reimpresionRepository
+      .createQueryBuilder('reimpresion')
+      .leftJoinAndSelect('reimpresion.kid', 'kid')
+      .leftJoinAndSelect('reimpresion.solicitadaPor', 'solicitadaPor')
+      .leftJoinAndSelect('reimpresion.impresaPor', 'impresaPor')
+      .where('reimpresion.estado = :estado', { estado: 'impresa' });
+
+    if (q) {
+      query.andWhere(SEARCH, { q: `%${q}%` });
+    }
+
+    const total = await query.clone().getCount();
+    const rows = await query
+      .orderBy('reimpresion.impresaAt', 'DESC')
+      .skip(offset)
+      .take(limit)
+      .getMany();
+
+    return {
+      data: rows.map((row) => ({
+        id: row.id,
+        kidId: row.kid?.id ?? null,
+        codigo: row.kid?.codigo ?? null,
+        nombre: row.kid ? this.fullName(row.kid) : 'Sin niño',
+        solicitadaPorEmail: this.emailOf(row.solicitadaPor),
+        solicitadaAt: row.solicitadaAt,
+        impresaPorEmail: this.emailOf(row.impresaPor),
+        impresaAt: row.impresaAt,
+      })),
+      total,
+      limit,
+      offset,
+    };
   }
 
   private async findNinos(limit: number, offset: number, q?: string) {

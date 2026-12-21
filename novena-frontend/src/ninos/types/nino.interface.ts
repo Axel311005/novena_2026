@@ -12,6 +12,8 @@ export interface Nino {
   sexo: Sexo;
   carnetImpreso?: boolean;
   carnetImpresoAt?: string | null;
+  reimpresion?: boolean;
+  reimpresionId?: number | null;
   createdAt?: string;
   updatedAt?: string;
   createdByUserId?: string;
@@ -28,4 +30,15 @@ export interface CreateNinoDto {
 }
 
 export interface UpdateNinoDto extends Partial<CreateNinoDto> {}
+
+export interface CarnetReimpresionHistorial {
+  id: number;
+  kidId: number | null;
+  codigo: string | null;
+  nombre: string;
+  solicitadaPorEmail: string;
+  solicitadaAt: string;
+  impresaPorEmail: string;
+  impresaAt: string | null;
+}
 

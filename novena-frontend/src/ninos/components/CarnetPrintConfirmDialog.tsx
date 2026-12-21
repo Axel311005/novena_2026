@@ -10,6 +10,7 @@ import { Button } from '@/shared/components/ui/button';
 
 interface CarnetPrintConfirmDialogProps {
   count: number;
+  reprintCount?: number;
   open: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -17,6 +18,7 @@ interface CarnetPrintConfirmDialogProps {
 
 export function CarnetPrintConfirmDialog({
   count,
+  reprintCount = 0,
   open,
   onConfirm,
   onCancel,
@@ -36,8 +38,11 @@ export function CarnetPrintConfirmDialog({
           </DialogTitle>
         </DialogHeader>
         <p className="text-sm text-gray-600">
-          Si salió bien, los marcamos como impresos y no vuelven a salir en pendientes.
+          Si salió bien, los pendientes se marcan como impresos y las reimpresiones quedan en el historial.
           Si cancelaste la impresión, elige No.
+          {reprintCount > 0
+            ? ` Esta hoja incluye ${reprintCount} ${reprintCount === 1 ? 'reimpresión' : 'reimpresiones'}.`
+            : ''}
         </p>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onCancel}>

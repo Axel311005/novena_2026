@@ -8,7 +8,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import * as crypto from 'crypto';
 import { Kid } from './entities/kid.entity';
-import { CreateKidDto, MarkCarnetsImpresosDto, UpdateKidDto } from './dto';
+import { CarnetReimpresion } from './entities/carnet-reimpresion.entity';
+import { CreateKidDto, MarkCarnetsImpresosDto, SolicitarReimpresionDto, UpdateKidDto } from './dto';
 import { User } from '../auth/entities/user.entity';
 import { Asistencia } from '../asistencia/entities/asistencia.entity';
 import { ConfiguracionService } from '../configuracion/configuracion.service';
@@ -23,6 +24,8 @@ export class KidService {
     private readonly kidRepository: Repository<Kid>,
     @InjectRepository(Asistencia)
     private readonly asistenciaRepository: Repository<Asistencia>,
+    @InjectRepository(CarnetReimpresion)
+    private readonly reimpresionRepository: Repository<CarnetReimpresion>,
     private readonly configuracionService: ConfiguracionService,
   ) {}
 
@@ -257,28 +260,87 @@ export class KidService {
     queryBuilder.orderBy('kid.id', 'DESC');
 
     const kids = await queryBuilder.getMany();
-
-    return kids.map((k) => {
-      const a = k.asistencia;
-      const totalAsistencias = a
-        ? [a.day1, a.day2, a.day3, a.day4, a.day5, a.day6, a.day7, a.day8, a.day9].filter(Boolean).length
-        : 0;
-      return {
-        id: k.id,
-        codigo: k.codigo,
-        qrCodeToken: k.qrCodeToken,
-        primerNombre: k.primerNombre,
-        segundoNombre: k.segundoNombre,
-        primerApellido: k.primerApellido,
-        segundoApellido: k.segundoApellido,
-        edad: k.edad,
-        sexo: k.sexo,
-        totalAsistencias,
-        carnetImpreso: k.carnetImpreso ?? false,
-        carnetImpresoAt: k.carnetImpresoAt,
-        createdAt: k.createdAt,
-      };
+    const pendingReprints = await this.reimpresionRepository.find({
+      where: { estado: 'pendiente' },
+      relations: ['kid', 'kid.asistencia'],
     });
+    const reprintByKidId = new Map(pendingReprints.map((item) => [item.kid.id, item]));
+
+    const mapped = kids.map((k) => this.toCarnetKid(k, reprintByKidId.get(k.id)));
+
+    if (String(soloNuevos) === 'true' || soloNuevos === true) {
+      const present = new Set(mapped.map((kid) => kid.id));
+      const term = q?.trim().toLowerCase();
+      for (const reprint of pendingReprints) {
+        if (present.has(reprint.kid.id)) continue;
+        const carnetKid = this.toCarnetKid(reprint.kid, reprint);
+        if (term && !this.matchesCarnetSearch(carnetKid, term)) continue;
+        mapped.push(carnetKid);
+      }
+    }
+
+    return mapped;
+  }
+
+  async solicitarReimpresion(dto: SolicitarReimpresionDto, user: User) {
+    const kid = await this.kidRepository.findOne({ where: { id: dto.kidId } });
+    if (!kid) {
+      throw new NotFoundException('El niño no existe');
+    }
+    if (!kid.carnetImpreso) {
+      throw new BadRequestException('Solo se puede reimprimir un carnet que ya fue impreso');
+    }
+
+    const existing = await this.reimpresionRepository.findOne({
+      where: { kid: { id: kid.id }, estado: 'pendiente' },
+    });
+    if (existing) {
+      throw new BadRequestException('Ese carnet ya está en la cola de reimpresión');
+    }
+
+    const reprint = this.reimpresionRepository.create({
+      kid,
+      estado: 'pendiente',
+      solicitadaPor: user,
+    });
+    const saved = await this.reimpresionRepository.save(reprint);
+    return { id: saved.id, kidId: kid.id, estado: saved.estado };
+  }
+
+  async cancelarReimpresion(id: number) {
+    const reprint = await this.reimpresionRepository.findOne({ where: { id } });
+    if (!reprint) {
+      throw new NotFoundException('La reimpresión no existe');
+    }
+    if (reprint.estado !== 'pendiente') {
+      throw new BadRequestException('Solo se puede cancelar una reimpresión pendiente');
+    }
+    reprint.estado = 'cancelada';
+    await this.reimpresionRepository.save(reprint);
+    return { id: reprint.id, estado: reprint.estado };
+  }
+
+  async listarReimpresionesImpresas() {
+    const rows = await this.reimpresionRepository.find({
+      where: { estado: 'impresa' },
+      relations: ['kid', 'solicitadaPor', 'impresaPor'],
+      order: { impresaAt: 'DESC' },
+    });
+
+    return rows.map((row) => this.toReimpresionHistorial(row));
+  }
+
+  toReimpresionHistorial(row: CarnetReimpresion) {
+    return {
+      id: row.id,
+      kidId: row.kid?.id ?? null,
+      codigo: row.kid?.codigo ?? null,
+      nombre: row.kid ? this.fullKidName(row.kid) : 'Sin niño',
+      solicitadaPorEmail: row.solicitadaPor?.email ?? '',
+      solicitadaAt: row.solicitadaAt,
+      impresaPorEmail: row.impresaPor?.email ?? '',
+      impresaAt: row.impresaAt,
+    };
   }
 
   async setCarnetsImpresos(
@@ -293,15 +355,93 @@ export class KidService {
     }
 
     const now = new Date();
+    const kidsToSave: Kid[] = [];
     for (const kid of kids) {
+      if (dto.impreso && kid.carnetImpreso) {
+        await this.cerrarReimpresion(kid, user, now);
+        continue;
+      }
+
       kid.carnetImpreso = dto.impreso;
       kid.carnetImpresoAt = dto.impreso ? now : null;
       kid.updatedBy = user;
+      kidsToSave.push(kid);
+
+      if (!dto.impreso) {
+        await this.cancelarReimpresionesPendientes(kid.id);
+      }
     }
 
-    await this.kidRepository.save(kids);
+    if (kidsToSave.length > 0) {
+      await this.kidRepository.save(kidsToSave);
+    }
 
     return { updated: kids.length, impreso: dto.impreso };
+  }
+
+  private async cerrarReimpresion(kid: Kid, user: User, now: Date) {
+    const pending = await this.reimpresionRepository.findOne({
+      where: { kid: { id: kid.id }, estado: 'pendiente' },
+    });
+
+    if (!pending) return;
+
+    pending.estado = 'impresa';
+    pending.impresaPor = user;
+    pending.impresaAt = now;
+    await this.reimpresionRepository.save(pending);
+  }
+
+  private async cancelarReimpresionesPendientes(kidId: number) {
+    const pending = await this.reimpresionRepository.find({
+      where: { kid: { id: kidId }, estado: 'pendiente' },
+    });
+    for (const reprint of pending) {
+      reprint.estado = 'cancelada';
+    }
+    if (pending.length > 0) {
+      await this.reimpresionRepository.save(pending);
+    }
+  }
+
+  private toCarnetKid(k: Kid, reprint?: CarnetReimpresion) {
+    const a = k.asistencia;
+    const totalAsistencias = a
+      ? [a.day1, a.day2, a.day3, a.day4, a.day5, a.day6, a.day7, a.day8, a.day9].filter(Boolean).length
+      : 0;
+    return {
+      id: k.id,
+      codigo: k.codigo,
+      qrCodeToken: k.qrCodeToken,
+      primerNombre: k.primerNombre,
+      segundoNombre: k.segundoNombre,
+      primerApellido: k.primerApellido,
+      segundoApellido: k.segundoApellido,
+      edad: k.edad,
+      sexo: k.sexo,
+      totalAsistencias,
+      carnetImpreso: k.carnetImpreso ?? false,
+      carnetImpresoAt: k.carnetImpresoAt,
+      createdAt: k.createdAt,
+      reimpresion: Boolean(reprint),
+      reimpresionId: reprint?.id ?? null,
+    };
+  }
+
+  private matchesCarnetSearch(
+    kid: { primerNombre: string | null; segundoNombre: string | null; primerApellido: string | null; segundoApellido: string | null; codigo: string | null },
+    term: string,
+  ) {
+    const nombre = `${kid.primerNombre || ''} ${kid.segundoNombre || ''} ${kid.primerApellido || ''} ${kid.segundoApellido || ''}`.toLowerCase();
+    return nombre.includes(term) || (kid.codigo || '').toLowerCase().includes(term);
+  }
+
+  private fullKidName(kid: Pick<Kid, 'primerNombre' | 'segundoNombre' | 'primerApellido' | 'segundoApellido'>) {
+    return (
+      [kid.primerNombre, kid.segundoNombre, kid.primerApellido, kid.segundoApellido]
+        .filter(Boolean)
+        .join(' ') || 'Sin nombre'
+    );
   }
 
   async remove(id: number): Promise<void> {

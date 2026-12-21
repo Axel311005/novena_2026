@@ -17,7 +17,7 @@ import { useDebounce } from '@/shared/hooks/useDebounce';
 import { PaginationControls } from '@/shared/components/PaginationControls';
 import type { AuditoriaActor } from '../types/auditoria.interface';
 
-type AuditoriaTab = 'ninos' | 'asistencias' | 'configuracion';
+type AuditoriaTab = 'ninos' | 'asistencias' | 'reimpresiones' | 'configuracion';
 
 const formatManagua = (value?: string | null) => {
   if (!value) return '—';
@@ -70,7 +70,12 @@ export default function AuditoriaPage() {
       }),
   });
 
-  const lista = tab === 'asistencias' ? data?.asistencias : data?.ninos;
+  const lista =
+    tab === 'asistencias'
+      ? data?.asistencias
+      : tab === 'reimpresiones'
+        ? data?.reimpresiones
+        : data?.ninos;
   const totalItems = lista?.total ?? 0;
   const controls = useTablePagination(totalItems);
 
@@ -96,6 +101,7 @@ export default function AuditoriaPage() {
           [
             ['ninos', 'Niños'],
             ['asistencias', 'Asistencias'],
+            ['reimpresiones', 'Reimpresiones'],
             ['configuracion', 'Configuración'],
           ] as const
         ).map(([id, label]) => (
@@ -131,6 +137,7 @@ export default function AuditoriaPage() {
           <CardTitle className="text-base flex items-center gap-2">
             {tab === 'ninos' && 'Niños'}
             {tab === 'asistencias' && 'Asistencias'}
+            {tab === 'reimpresiones' && 'Reimpresiones de carnets'}
             {tab === 'configuracion' && 'Configuración de la novena'}
             {isFetching && tab !== 'configuracion' && (
               <FaSpinner className="w-4 h-4 animate-spin text-orange-500" />
@@ -180,6 +187,35 @@ export default function AuditoriaPage() {
                       No hay registros con esa búsqueda.
                     </p>
                   ))}
+                {tab === 'reimpresiones' &&
+                  (data?.reimpresiones?.data.length ? (
+                    data.reimpresiones?.data.map((reimpresion) => (
+                      <article key={reimpresion.id} className="rounded-xl border border-gray-200 p-4 space-y-3">
+                        <div className="min-w-0">
+                          <span className="inline-block px-2 py-0.5 text-xs font-bold font-mono bg-orange-50 text-orange-700 border border-orange-200 rounded">
+                            {reimpresion.codigo || 'Sin código'}
+                          </span>
+                          <p className="mt-1 font-semibold text-gray-900 leading-snug break-words">{reimpresion.nombre}</p>
+                        </div>
+                        <div className="grid gap-2 text-sm">
+                          <div>
+                            <p className="text-xs text-gray-500">Pidió</p>
+                            <p className="font-medium text-gray-900 break-all">{correo(reimpresion.solicitadaPorEmail)}</p>
+                            <p className="text-xs text-gray-500">{formatManagua(reimpresion.solicitadaAt)}</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-gray-500">Imprimió</p>
+                            <p className="font-medium text-gray-900 break-all">{correo(reimpresion.impresaPorEmail)}</p>
+                            <p className="text-xs text-gray-500">{formatManagua(reimpresion.impresaAt)}</p>
+                          </div>
+                        </div>
+                      </article>
+                    ))
+                  ) : (
+                    <p className="text-center text-gray-500 py-8 text-sm">
+                      No hay registros con esa búsqueda.
+                    </p>
+                  ))}
               </div>
               <div className="hidden md:block overflow-x-auto">
                 <Table>
@@ -188,8 +224,17 @@ export default function AuditoriaPage() {
                       <TableHead>Código</TableHead>
                       <TableHead>Nombre</TableHead>
                       {tab === 'ninos' && <TableHead>Edad</TableHead>}
-                      <TableHead>Creado por</TableHead>
-                      <TableHead>Última modificación</TableHead>
+                      {tab === 'reimpresiones' ? (
+                        <>
+                          <TableHead>Pidió</TableHead>
+                          <TableHead>Imprimió</TableHead>
+                        </>
+                      ) : (
+                        <>
+                          <TableHead>Creado por</TableHead>
+                          <TableHead>Última modificación</TableHead>
+                        </>
+                      )}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -217,6 +262,27 @@ export default function AuditoriaPage() {
                             </TableCell>
                             <TableCell className="font-medium">{asistencia.nombre}</TableCell>
                             <ActorCells row={asistencia} />
+                          </TableRow>
+                        ))
+                      ) : (
+                        <Vacio colSpan={4} />
+                      ))}
+                    {tab === 'reimpresiones' &&
+                      (data?.reimpresiones?.data.length ? (
+                        data.reimpresiones?.data.map((reimpresion) => (
+                          <TableRow key={reimpresion.id}>
+                            <TableCell className="font-mono text-sm">
+                              {reimpresion.codigo || '—'}
+                            </TableCell>
+                            <TableCell className="font-medium">{reimpresion.nombre}</TableCell>
+                            <TableCell>
+                              <p className="font-medium text-gray-900">{correo(reimpresion.solicitadaPorEmail)}</p>
+                              <p className="text-xs text-gray-500">{formatManagua(reimpresion.solicitadaAt)}</p>
+                            </TableCell>
+                            <TableCell>
+                              <p className="font-medium text-gray-900">{correo(reimpresion.impresaPorEmail)}</p>
+                              <p className="text-xs text-gray-500">{formatManagua(reimpresion.impresaAt)}</p>
+                            </TableCell>
                           </TableRow>
                         ))
                       ) : (
