@@ -117,12 +117,14 @@ export class StatsController {
         },
         byAgeArray: {
           type: 'array',
-          description: 'Array ordenado por edad con objetos {edad, count}',
+          description: 'Array ordenado por edad con total, niños y niñas',
           items: {
             type: 'object',
             properties: {
               edad: { type: 'number', example: 5 },
               count: { type: 'number', example: 3 },
+              ninos: { type: 'number', example: 2 },
+              ninas: { type: 'number', example: 1 },
             },
           },
         },

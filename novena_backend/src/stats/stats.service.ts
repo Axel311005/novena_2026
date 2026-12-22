@@ -214,21 +214,31 @@ export class StatsService {
    */
   async getKidsByAge() {
     const kids = await this.kidRepository.find({
-      select: ['edad'],
+      select: ['edad', 'sexo'],
     });
 
-    // Agrupar por edad
     const ageGroups: Record<number, number> = {};
+    const ageDetails: Record<number, { count: number; ninos: number; ninas: number }> = {};
     kids.forEach((kid) => {
       const age = kid.edad;
       ageGroups[age] = (ageGroups[age] || 0) + 1;
+      if (!ageDetails[age]) {
+        ageDetails[age] = { count: 0, ninos: 0, ninas: 0 };
+      }
+      ageDetails[age].count += 1;
+      if (kid.sexo === 'masculino') {
+        ageDetails[age].ninos += 1;
+      } else if (kid.sexo === 'femenino') {
+        ageDetails[age].ninas += 1;
+      }
     });
 
-    // Convertir a array ordenado por edad
-    const ageArray = Object.entries(ageGroups)
-      .map(([age, count]) => ({
+    const ageArray = Object.entries(ageDetails)
+      .map(([age, detail]) => ({
         edad: parseInt(age),
-        count,
+        count: detail.count,
+        ninos: detail.ninos,
+        ninas: detail.ninas,
       }))
       .sort((a, b) => a.edad - b.edad);
 

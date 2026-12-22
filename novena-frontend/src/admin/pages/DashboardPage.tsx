@@ -256,6 +256,10 @@ export default function DashboardPage() {
                   <p className="text-xs text-gray-600">
                     {ageData.count === 1 ? 'niño' : 'niños'}
                   </p>
+                  <div className="mt-2 flex items-center gap-3 text-xs font-semibold">
+                    <span className="text-blue-600">Niños {ageData.ninos ?? 0}</span>
+                    <span className="text-pink-600">Niñas {ageData.ninas ?? 0}</span>
+                  </div>
                 </CardContent>
               </Card>
             ))}

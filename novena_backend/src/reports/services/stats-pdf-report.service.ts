@@ -13,6 +13,7 @@ const PAGE_HEIGHT = 792;
 const MARGIN = 36;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 const CARD_HEIGHT = 74;
+const AGE_CARD_HEIGHT = 96;
 const GAP = 10;
 
 const SMA_CROP = { x: 96, y: 218, w: 246, h: 118, imgW: 447, imgH: 559 };
@@ -79,7 +80,7 @@ export class StatsPdfReportService {
         );
 
         y += 8;
-        y = this.ensureSpace(doc, y, CARD_HEIGHT + 28);
+        y = this.ensureSpace(doc, y, AGE_CARD_HEIGHT + 28);
         y = this.drawSectionTitle(doc, y, 'Niños por edad');
         this.drawCardGrid(
           doc,
@@ -89,8 +90,11 @@ export class StatsPdfReportService {
             value: String(age.count),
             color: '#7C3AED',
             icon: 'age' as IconKind,
+            ninos: age.ninos,
+            ninas: age.ninas,
           })),
           4,
+          AGE_CARD_HEIGHT,
         );
 
         doc.end();
@@ -174,12 +178,15 @@ export class StatsPdfReportService {
     value: string,
     color: string,
     icon: IconKind,
+    height = CARD_HEIGHT,
+    ninos?: number,
+    ninas?: number,
   ) {
-    doc.roundedRect(x + 1.5, y + 2, width, CARD_HEIGHT, 10).fill('#FFEDD5');
-    doc.roundedRect(x, y, width, CARD_HEIGHT, 10).fillAndStroke('#FFFFFF', '#FDBA74');
+    doc.roundedRect(x + 1.5, y + 2, width, height, 10).fill('#FFEDD5');
+    doc.roundedRect(x, y, width, height, 10).fillAndStroke('#FFFFFF', '#FDBA74');
     doc.save();
-    doc.roundedRect(x, y, width, CARD_HEIGHT, 10).clip();
-    doc.rect(x, y, 6, CARD_HEIGHT).fill(color);
+    doc.roundedRect(x, y, width, height, 10).clip();
+    doc.rect(x, y, 6, height).fill(color);
     doc.restore();
 
     const compact = width < 150;
@@ -199,13 +206,27 @@ export class StatsPdfReportService {
       .fontSize(compact ? 20 : 24)
       .fillColor(color)
       .text(value, x + 16, y + 32, { width: textWidth });
+
+    if (ninos !== undefined && ninas !== undefined) {
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(8)
+        .fillColor('#2563EB')
+        .text(`Niños ${ninos}`, x + 16, y + 62, { width: textWidth / 2 });
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(8)
+        .fillColor('#DB2777')
+        .text(`Niñas ${ninas}`, x + 16 + textWidth / 2, y + 62, { width: textWidth / 2 });
+    }
   }
 
   private drawCardGrid(
     doc: PDFDoc,
     startY: number,
-    cards: { title: string; value: string; color: string; icon: IconKind }[],
+    cards: { title: string; value: string; color: string; icon: IconKind; ninos?: number; ninas?: number }[],
     columns: number,
+    cardHeight = CARD_HEIGHT,
   ): number {
     const width = (CONTENT_WIDTH - GAP * (columns - 1)) / columns;
     let y = startY;
@@ -213,17 +234,17 @@ export class StatsPdfReportService {
     cards.forEach((card, index) => {
       const column = index % columns;
       if (column === 0 && index > 0) {
-        y += CARD_HEIGHT + GAP;
+        y += cardHeight + GAP;
       }
-      if (y + CARD_HEIGHT > PAGE_HEIGHT - MARGIN) {
+      if (y + cardHeight > PAGE_HEIGHT - MARGIN) {
         doc.addPage();
         y = this.drawContinuationHeader(doc);
       }
       const x = MARGIN + column * (width + GAP);
-      this.drawCard(doc, x, y, width, card.title, card.value, card.color, card.icon);
+      this.drawCard(doc, x, y, width, card.title, card.value, card.color, card.icon, cardHeight, card.ninos, card.ninas);
     });
 
-    return y + CARD_HEIGHT;
+    return y + cardHeight;
   }
 
   private ensureSpace(doc: PDFDoc, y: number, needed: number): number {

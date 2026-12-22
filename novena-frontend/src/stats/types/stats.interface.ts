@@ -125,6 +125,8 @@ export interface StatsByAge {
   byAgeArray: Array<{
     edad: number;
     count: number;
+    ninos: number;
+    ninas: number;
   }>;
   totalKids: number;
 }
