@@ -53,12 +53,13 @@ export class PdfReportService {
 
         // Rastrear número de páginas manualmente
         const pageInfo = { current: 1, total: 1 };
+        const orderedData = this.orderKidsForPdf(data);
 
         // Encabezado
-        this.addHeader(doc, data);
+        this.addHeader(doc, orderedData);
 
         // Tabla de datos - pasamos referencias para actualizar el conteo de páginas
-        this.addTable(doc, data, pageInfo);
+        this.addTable(doc, orderedData, pageInfo);
 
         doc.end();
       } catch (error) {
@@ -66,6 +67,45 @@ export class PdfReportService {
         reject(error);
       }
     });
+  }
+
+  private orderKidsForPdf(data: ReportData): ReportData {
+    const kids = [...data.kids].sort((a, b) => {
+      const totalA = this.countAsistencias(a.asistencia);
+      const totalB = this.countAsistencias(b.asistencia);
+      if (totalA !== totalB) {
+        return totalB - totalA;
+      }
+
+      if (a.edad !== b.edad) {
+        return a.edad - b.edad;
+      }
+
+      const apellido = (a.primerApellido || '').localeCompare(
+        b.primerApellido || '',
+        'es',
+      );
+      if (apellido !== 0) return apellido;
+
+      return (a.primerNombre || '').localeCompare(b.primerNombre || '', 'es');
+    });
+
+    return { ...data, kids };
+  }
+
+  private countAsistencias(asistencia: ReportData['kids'][number]['asistencia']): number {
+    if (!asistencia) return 0;
+    return [
+      asistencia.day1,
+      asistencia.day2,
+      asistencia.day3,
+      asistencia.day4,
+      asistencia.day5,
+      asistencia.day6,
+      asistencia.day7,
+      asistencia.day8,
+      asistencia.day9,
+    ].filter(Boolean).length;
   }
 
   private addHeader(doc: PDFDoc, data: ReportData): void {
