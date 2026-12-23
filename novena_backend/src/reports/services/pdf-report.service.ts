@@ -1,5 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { existsSync } from 'fs';
+import { join } from 'path';
 import { ReportData } from '../interfaces/report-data.interface';
+
+const SMA_CROP = { x: 96, y: 218, w: 246, h: 118, imgW: 447, imgH: 559 };
+const PASTORAL_CROP = { x: 178, y: 424, w: 1082, h: 1114, imgW: 1414, imgH: 2000 };
 
 // Importación compatible con CommonJS y ES modules
 const PDFDocument = require('pdfkit');
@@ -109,6 +114,8 @@ export class PdfReportService {
   }
 
   private addHeader(doc: PDFDoc, data: ReportData): void {
+    this.drawHeaderLogos(doc);
+
     // Título
     doc
       .fontSize(18)
@@ -447,6 +454,61 @@ export class PdfReportService {
         footerY,
         { align: 'center', width: doc.page.width - 60 },
       );
+  }
+
+  private drawHeaderLogos(doc: PDFDoc): void {
+    const margin = 28;
+    this.drawCroppedLogo(doc, 'SMA.png', SMA_CROP, margin, 16, 32);
+
+    const pastoralHeight = 42;
+    const pastoralWidth = pastoralHeight * (PASTORAL_CROP.w / PASTORAL_CROP.h);
+    this.drawCroppedLogo(
+      doc,
+      'logo-pastoral-comunicacion.png',
+      PASTORAL_CROP,
+      doc.page.width - margin - pastoralWidth,
+      14,
+      pastoralHeight,
+    );
+  }
+
+  private drawCroppedLogo(
+    doc: PDFDoc,
+    fileName: string,
+    crop: { x: number; y: number; w: number; h: number; imgW: number; imgH: number },
+    x: number,
+    y: number,
+    height: number,
+  ) {
+    const path = this.resolveAsset(fileName);
+    if (!path) {
+      this.logger.warn(`No se encontró el logo ${fileName} para el PDF`);
+      return;
+    }
+
+    const scale = height / crop.h;
+    const drawW = crop.imgW * scale;
+    const drawH = crop.imgH * scale;
+    const clipW = crop.w * scale;
+
+    doc.save();
+    doc.rect(x, y, clipW, height).clip();
+    doc.image(path, x - crop.x * scale, y - crop.y * scale, { width: drawW, height: drawH });
+    doc.restore();
+  }
+
+  private resolveAsset(fileName: string): string | null {
+    const candidates = [
+      join(process.cwd(), 'assets', fileName),
+      join(process.cwd(), 'novena_backend', 'assets', fileName),
+      join(__dirname, '..', '..', '..', 'assets', fileName),
+      join(__dirname, '..', '..', 'assets', fileName),
+      join(__dirname, '..', '..', '..', fileName),
+      join(process.cwd(), '..', 'novena-frontend', 'public', fileName),
+      join(process.cwd(), 'novena-frontend', 'public', fileName),
+      join(__dirname, '..', '..', '..', 'src', 'assets', fileName),
+    ];
+    return candidates.find((candidate) => existsSync(candidate)) ?? null;
   }
 
   private formatDate(date: Date): string {
